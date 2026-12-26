@@ -18,6 +18,8 @@ if [[ ! -d "$APP" ]]; then
   exit 1
 fi
 
+APP="$(cd "$(dirname "$APP")" && pwd)/$(basename "$APP")"
+[[ -d "$APP" ]] || { echo "FAIL: app not found: $APP" >&2; exit 1; }
 mkdir -p docs/macos-screens
 SHOT="$PWD/docs/macos-screens/macos-start.png"
 LOG="$HOME/Library/Application Support/Clean Your TV/logs/smoke.log"
