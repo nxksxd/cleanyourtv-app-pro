@@ -57,11 +57,13 @@ echo "$SIG"
 echo "$SIG" | grep -qi 'Signature=adhoc' || { echo "FAIL: expected ad-hoc signature" >&2; exit 1; }
 
 echo "== embedded runtime"
-JAVA_IN_APP="$(find "$APP/Contents" -path '*/bin/java' -type f -print -quit || true)"
-[[ -n "$JAVA_IN_APP" ]] || { echo "FAIL: embedded Java runtime not found" >&2; exit 1; }
-echo "Embedded JRE: $JAVA_IN_APP"
-file "$JAVA_IN_APP" | grep -q 'arm64' || { echo "FAIL: embedded java is not arm64" >&2; exit 1; }
-"$JAVA_IN_APP" -version 2>&1 | head -2
+RUNTIME_HOME="$APP/Contents/runtime/Contents/Home"
+[[ -d "$RUNTIME_HOME" ]] || { echo "FAIL: embedded runtime folder missing" >&2; exit 1; }
+JVM_LIB="$(find "$RUNTIME_HOME" -name 'libjvm.dylib' -print -quit || true)"
+[[ -n "$JVM_LIB" ]] || { echo "FAIL: embedded libjvm.dylib not found" >&2; exit 1; }
+echo "Embedded JVM: $JVM_LIB"
+file "$JVM_LIB" | grep -q 'arm64' || { echo "FAIL: embedded JVM is not arm64" >&2; exit 1; }
+[[ -f "$RUNTIME_HOME/release" ]] && grep -E '^JAVA_VERSION=' "$RUNTIME_HOME/release" || true
 
 echo "== launch smoke"
 LOG="$HOME/Library/Application Support/Clean Your TV/logs/verify-launch.log"

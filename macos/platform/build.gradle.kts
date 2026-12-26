@@ -22,5 +22,5 @@ dependencies {
 }
 
 sourceSets.main {
-    resources.srcDir("../android/platform/src/main/assets")
+    resources.srcDir("../../android/platform/src/main/assets")
 }
