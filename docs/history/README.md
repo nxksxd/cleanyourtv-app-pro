@@ -1,30 +1,24 @@
-# Engineering history
+# Инженерная история
 
-How 0.1 was built, kept as it was written. The app was built in parallel workstreams (W1 to W9 and
-later fix streams) against frozen interfaces, with written reviews at each gate. These files record
-the decisions, the interface changes and the review findings; they are not instructions for
-contributors (see [CONTRIBUTING.md](../../CONTRIBUTING.md) for that).
+Как была построена версия 0.1, сохранилась в том виде, в котором она была написана. Приложение создавалось в параллельных рабочих потоках (от W1 до W9 и более поздних версиях исправлений) на основе замороженных интерфейсов с письменными проверками на каждом этапе. В этих файлах фиксируются решения, изменения интерфейса и результаты проверки; они не являются инструкциями для участников (см. [CONTRIBUTING.md](../../CONTRIBUTING.md)).
 
-The documents mention a product spec, an architecture and a security design by section number
-(PRODUCT-SPEC 5.2, ARCHITECTURE 6.8, SECURITY 2.4 and so on). Those design documents were written
-before the code and are not part of this repository; the code, its comments and the tests are the
-reference now. "forge" is the remote Docker build host the `scripts/*-on-forge.sh` helpers drive.
+В документах упоминаются спецификация продукта, архитектура и схема безопасности по номеру раздела (PRODUCT-SPEC 5.2, ARCHITECTURE 6.8, SECURITY 2.4 и т. д.). Эти проектные документы были написаны до кода и не являются частью этого репозитория; код, его комментарии и тесты теперь являются эталоном. «forge» — это удаленный хост сборки Docker, на котором работают помощники `scripts/*-on-forge.sh`.
 
-| File | What it holds |
+| Файл | Что он содержит |
 | :- | :- |
-| [CONTRIBUTING-agents.md](CONTRIBUTING-agents.md) | The workstream ownership table and the RFC rule used while the streams ran in parallel |
-| [DECISIONS-W1.md](DECISIONS-W1.md) | Foundation: toolchain pins, module graph rules, fakes, the APK size gate |
-| [DECISIONS-W2.md](DECISIONS-W2.md) | ADB transport and the keystore backed signer |
-| [DECISIONS-W3.md](DECISIONS-W3.md) | Ops, planner, executor, journal and the TV side watchdog |
-| [DECISIONS-W4.md](DECISIONS-W4.md) | Probe, TV profiles and the launcher config codec |
-| [DECISIONS-W5.md](DECISIONS-W5.md) | Trust: pins, the signed module index, downloads, keys and custody (K1, K2, K2R) |
-| [DECISIONS-W6.md](DECISIONS-W6.md) | Restore points and the restore files |
-| [DECISIONS-W8.md](DECISIONS-W8.md) | Flows, screens and the Android glue |
-| [DECISIONS-W9.md](DECISIONS-W9.md) | Release pipeline, CI, end to end tests on emulators, benchmarks |
-| [RFCS.md](RFCS.md) | Interface changes from the later streams (dock, curtain, cards, watchdog, profiles) |
-| [rfcs/](rfcs/) | Interface changes proposed by W2, W3, W4 and W8 |
-| [reviews/](reviews/) | Review reports: R1 to R5 per stream, RF-* for the later fix streams |
-| [runbook-0.1.md](runbook-0.1.md) | The real device runbook for 0.1 and the release checklist |
-| [W2-device-check.md](W2-device-check.md) | The one Allow, no second prompt device check |
+| [CONTRIBUTING-agents.md](CONTRIBUTING-agents.md) | Таблица владения рабочим потоком и правило RFC, используемое при параллельном выполнении потоков. |
+| [РЕШЕНИЯ-W1.md](DECISIONS-W1.md) | Основа: пины инструментальной цепочки, правила графов модулей, подделки, ворота размера APK. |
+| [РЕШЕНИЯ-W2.md](DECISIONS-W2.md) | ADB транспорт и подписывающая сторона, поддерживаемая хранилищем ключей |
+| [РЕШЕНИЯ-W3.md](DECISIONS-W3.md) | Оперативник, планировщик, исполнитель, журнал и наблюдатель со стороны телевидения |
+| [РЕШЕНИЯ-W4.md](DECISIONS-W4.md) | Пробник, профили ТВ и кодек конфигурации лаунчера |
+| [РЕШЕНИЯ-W5.md](DECISIONS-W5.md) | Доверие: контакты, подписанный индекс модуля, загрузки, ключи и хранение (K1, K2, K2R) |
+| [РЕШЕНИЯ-W6.md](DECISIONS-W6.md) | Точки восстановления и файлы восстановления |
+| [РЕШЕНИЯ-W8.md](DECISIONS-W8.md) | Потоки, экраны и клей Android |
+| [РЕШЕНИЯ-W9.md](DECISIONS-W9.md) | Релизный конвейер, CI, сквозные тесты на эмуляторах, бенчмарки |
+| [RFCS.md](RFCS.md) | Изменения интерфейса от более поздних потоков (док, шторка, карты, сторожевой таймер, профили) |
+| [rfcs/](rfcs/) | Изменения интерфейса, предложенные W2, W3, W4 и W8 |
+| [отзывы/](reviews/) | Отчеты о проверке: от R1 до R5 на поток, RF-* для последующих потоков исправлений. |
+| [runbook-0.1.md](runbook-0.1.md) | Реальное устройство Runbook для версии 0.1 и контрольный список выпуска |
+| [W2-device-check.md](W2-device-check.md) | Один Разрешить, без второй проверки устройства |
 
-Code comments refer to these files by name (for example "DECISIONS-W5.md, K2"); they all live here.
+Комментарии к коду относятся к этим файлам по имени (например, «DECISIONS-W5.md, K2»); они все живут здесь.

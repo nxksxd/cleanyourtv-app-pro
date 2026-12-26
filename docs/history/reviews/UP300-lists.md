@@ -1,85 +1,67 @@
-# List review for the b06ab21 bump (upstream main after v3.0.0)
+# Обзор списка для исправления b06ab21 (основная версия после версии 3.0.0)
 
-The 43 shipped lists that changed between 3e34f40 (v2.7.0) and b06ab21, checked package by package
-against the denylist (`Denylist.kt`), each profile's never-disable list and the list header's KEEP lines.
-Rule for new rows (as in the 2.7 bump): ads and telemetry are default-off only when the header says the
-set that the profile matches was tested with them off; everything else is an ask row. The reasons for
-every departure from upstream are in `core/spec/upstream-feedback/curation-notes.tsv`.
+В 43 поставляемых списках, которые изменились между 3e34f40 (v2.7.0) и b06ab21, пакет за пакетом проверялись список запрещенных (`Denylist.kt`), никогда не отключаемый список каждого профиля и строки KEEP заголовка списка. Правило для новых строк (как в обновлении 2.7): реклама и телеметрия по умолчанию отключены только тогда, когда в заголовке указано, что набор, которому соответствует профиль, был протестирован с их отключением; все остальное - это строка вопросов. Причины каждого отклонения от восходящего потока находятся в `core/spec/upstream-feedback/curation-notes.tsv`.
 
-The parser fix (C2) that came with the bump changes no package in any list: a commented-out package line
-no longer splits a group, so the groups titled with a kept line are gone (25 curated titles in 11
-profiles), and the three unchanged lists
-where that moved a row (amazon-fire-tv-stick-4k-2018, panasonic-4ktv-0su, tcl-beyondtv-rt2851) keep
-every row where it was. The 68 new folders are parked, and the 105 unchanged lists convert byte for byte
-as before.
+Исправление синтаксического анализатора (C2), входящее в состав обновления, не меняет ни одного пакета ни в одном списке: закомментированная строка пакета больше не разделяет группу, поэтому группы с названиями с сохраненной строкой исчезли (25 курируемых заголовков в 11 профилях), а три неизмененных списка, в которых была перемещена строка (amazon-fire-tv-stick-4k-2018, panasonic-4ktv-0su, tcl-beyondtv-rt2851), сохраняют каждую строку где это было. 68 новых папок припаркованы, а 105 неизмененных списков преобразуются побайтно, как и раньше.
 
-No changed list names a new firmware updater (the D22 rule already covers every updater-like name in the
-shipped lists) or a new setup wizard, so `ProfileCategories.kt` and `Denylist.kt` are unchanged.
+Никакой измененный список не называет новое средство обновления встроенного ПО (правило D22 уже охватывает все имена, подобные обновлению, в поставляемых списках) или новый мастер установки, поэтому `ProfileCategories.kt` и `Denylist.kt` остаются неизменными.
 
-| List | What changed at b06ab21 | Verdict |
+| Список | Что изменилось в b06ab21 | Вердикт |
 |-|-|-|
-| amazon-fire-tv-afttiff43 | second unit (75" Omni) and a new group of 13 rows, tested there with a reboot | ads and telemetry rows default-off; notices, Wi-Fi password sync, Fire TV Channels and the print service plugin ask rows; the print spooler (reviewed) default-off; easyupgrade a Software updates row (D22) |
-| amazon-fire-tv-stick-4k-2023 | a Fire OS 8.1.7.4 unit's 22 package subset as comments, HANDLERS_ALLOW note | no package change; kept lines no longer split groups; no change to the profile |
-| benq-e55-735 | Undo line | header only |
-| byintek-t5-max | wording of the setupwraith note | header only |
-| google-chromecast-gtv-4k | setupwraith can own a saved network on the 4K too; adb notes | header only; the home switch stays skipped for Google hardware (casting) |
-| google-tv-streamer-4k-kirkwood | troubleshooting link | header only |
-| hisense-hg9 | second and third units, smartsense trio checked over reboots | header only; setupwraith kept there, the takeover's Wi-Fi guard already handles it |
-| hisense-hismarttv-a4-android11 | second unit; reboot timing note | header only |
-| hisense-smarttv-4k-ffm-android11 | second and third units; their extra rows stay comments | header only |
-| hisense-u75-hengshan | second and third units | header only |
-| insignia-ns55f301na25 | PowerShell Undo line | header only |
-| kalley-r10g | launcherx and setupwraith now kept on (#1807: boot loop with both off on a second set) | both never-disable, STOCK_LAUNCHER_KEEP_ENABLED; the takeover quirk stays so the wizard is only put back with the TV's own home screen in charge; HomeSwitchRisk skips the switch for the family; ProfilesTest checks it |
-| motorola-swtv-24ae-fhd | second unit (Coocaa, SEA) and fusion.android.tv.demo | fusion.android.tv.demo an ask row: it answers the Input key on other MediaTek sets and the header does not test that |
-| ok-ai-pont-ikebukuro | second unit (Nikkei DVB91NK) and batch 5, reboot-checked there | partner setup and the print spooler default-off, the other extras and the USB players ask rows; still under review for the brand sets |
-| philips-50pud7406 | third unit (55PUS7906), one evening; its candidates stay comments | header only |
-| philips-50pus8517 | second unit (70PUS8505), one day | header only |
-| philips-r8g-google-tv | standby light link | header only |
-| prismplus-q65-ultra-r10g | Privacy Sandbox group, feedbackconsent and setupwraith off (PR #1146; the reboot check is in the PR thread, not the header) | the five lines are left out of the profile (leftOut), so it is the 0.4.0 profile (only the list digest differs): the Privacy Sandbox rows until the header records the tested-off reboot, the wizard because the switch is skipped for the MOKA family and the same board boot-looped with it off |
-| rca-ai-pont | CHiQ and ERGO variants, with "Keep X" notes | no package change; the header keep notes add the OTA, USB media, mirroring and TTS packages to never-disable, so com.homwee.mmp.fileexplorer is in the protected report (never switched off) |
-| skyworth-sw-22sa | Undo line | header only |
-| sony-bravia-4k-vh2 | third, fourth and fifth units, two Asia-Pacific groups | the Asia-Pacific groups stay ask rows: the unit that tested them resolves to sony-kd-55x85j, this profile matches the EU fingerprint |
-| tcl-43s5k | 32V5C, AU13 and Brazilian units; com.mediatek.MtkDemo | MtkDemo default-off (switched off and reboot-checked on AU13); the three [43S5K ONLY] rows are already ask rows or harmless preloads |
-| tcl-55s470g | note that remote.service is the mic bridge (#1441); retitled launcher group | remote.service already an ask row and denylisted; title renamed with its old values |
-| tcl-65c735 | 65C745 unit; its extra rows stay comments | header only |
-| tcl-ak30a5 | second firmware (20250610); versionUpdateApp now kept on; header runs into the first group; warning that the kids and music apps feed the stock desktop's rows | versionUpdateApp no longer a row; the header (now read again) adds appmarket2 and versionUpdateApp to never-disable; ffeducation, ffkaraoke and tclmusic are ask rows, since the stock desktop stays Home on TCL China |
-| tcl-g03-google-tv | StartandroidService now kept on (TCL updater); screensaver title extended | StartandroidService no longer a row; group 1 holds bi, logkit and feedback; title renamed with its old values |
-| tcl-g05-google-tv | troubleshooting link | header only |
-| tcl-g07-google-tv | fourth and fifth units; channelplus note | header only; channelplus stays denylisted (a TV input) |
-| tcl-g09-google-tv | 55V6C unit and com.tcl.magiconnectfree | MagiConnect is the phone remote and mirroring app: a casting ask row |
-| tcl-g10-google-tv | remote.service now kept on (#1441, the remote mic) | no longer a row; denylisted anyway |
-| tcl-qm6k-google-tv | troubleshooting link | header only |
-| thomson-32he5800 | second unit (France), com.tcl.waterfall.overseas tested with the real remote after a reboot | waterfall.overseas default-off (ads) |
-| vidda-mt9653 | Undo line | header only; the profile stays the clean-up only |
-| xiaomi-mi-box-s | third and fifth units; updater group moved before PatchWall | no package change; title renamed with its old values. The updater is a Software updates row (D22), so in Simple it stays on and can put PatchWall back (the header's note) |
-| xiaomi-mi-box-s-2nd-gen | second unit (772); tvqs.overseas notes | header only; tvqs.overseas stays never-disable |
-| xiaomi-mi-tv-4a | troubleshooting link | header only |
-| xiaomi-mitv-aesp0 | third set (France), com.xiaomo.tv.milegal | milegal an ask row (neither ads nor telemetry); mitv.service stays denylisted |
-| xiaomi-mitv-afmu0 | Undo line | header only |
-| xiaomi-mitv-ansp0 | install note; mitv.service note (#1310) | header only |
-| xiaomi-mitv-astp1 | install note; mitv.service note (#1310) | header only |
-| xiaomi-mitv-mooq0 | Input key notes; Android TV 11 variant | header only; hotkey.dispatcher stays never-disable |
-| xiaomi-mitv-moor2 | fourth TV on older firmware; optional second round as comments | header only |
-| xiaomi-mitv-mssp1 | six groups of verified extras, reboot-checked | the telemetry uploaders and the partner auto-installer default-off; screensavers, TV Manager, Google apps and the media rows ask rows, TalkBack an accessibility row (denylisted); still under review for the brand sets |
+| amazon-fire-tv-afttiff43 | второй блок (75" Omni) и новая группа из 13 рядов, там протестировано с перезагрузкой | строки объявлений и телеметрии по умолчанию отключены; уведомления, Wi-Fi синхронизация паролей, Fire TV Каналы и плагин службы печати запрашивают строки; спулер печати (проверенный) по умолчанию отключен; easyupgrade a строка обновлений программного обеспечения (D22) |
+| Amazon-Fire-TV-Stick-4K-2023 | подмножество пакетов модуля Fire OS 8.1.7.4 из 22 в виде комментариев, примечание HANDLERS_ALLOW | без смены упаковки; сохраненные строки больше не разделяют группы; никаких изменений в профиле |
+| benq-e55-735 | Отменить строку | только заголовок |
+| byintek-t5-max | формулировка примечания к настройке | только заголовок |
+| Google-Chromecast-GTV-4K | setupwraith также может владеть сохраненной сетью на 4K; adb заметки | только заголовок; домашний переключатель остается пропущенным для аппаратного обеспечения Google (приведение) |
+| Google-TV-Streamer-4K-Кирквуд | ссылка на устранение неполадок | только заголовок |
+| hisense-hg9 | второй и третий блоки, трио smartsense проверено после перезагрузки | только заголовок; setupwraith остался там, охранник поглощения Wi-Fi уже с этим справился |
+| hisense-hismarttv-a4-android11 | второй блок; Примечание о времени перезагрузки | только заголовок |
+| hisense-smarttv-4k-ffm-android11 | второй и третий блоки; их лишние строки остаются комментариями | только заголовок |
+| hisense-u75-хэншань | второй и третий блоки | только заголовок |
+| знаки отличия-ns55f301na25 | Строка отмены PowerShell | только заголовок |
+| калли-r10g | launcherx и setupwraith теперь продолжают работать (#1807: цикл загрузки с выключенными обоими при втором наборе) | оба никогда не отключаются, STOCK_LAUNCHER_KEEP_ENABLED; причуда захвата остается, поэтому мастер возвращается только с собственным главным экраном телевизора; HomeSwitchRisk пропускает переключение для всей семьи; ProfilesTest проверяет это |
+| Motorola-swtv-24ae-fhd | второй блок (Coocaa, SEA) и fusion.android.tv.demo | fusion.android.tv.demo строка запроса: она отвечает на клавишу ввода на других наборах MediaTek, и заголовок не проверяет это |
+| ок-ай-понт-икебукуро | второй блок (Nikkei DVB91NK) и батч 5, перезагрузился-проверил там | настройка партнера и отключение очереди печати по умолчанию, другие дополнительные функции и игроки USB задают строки; наборы брендов все еще находятся на рассмотрении |
+| Philips-50pud7406 | третий блок (55PUS7906), один вечер; его кандидаты остаются в комментариях | только заголовок |
+| Philips-50pus8517 | второй блок (70PUS8505), один день | только заголовок |
+| Philips-r8g-google-tv | ссылка на резервный свет | только заголовок |
+| prismplus-q65-ультра-r10g | Группа Privacy Sandbox, обратная связь, согласие и настройка отключены (PR #1146; проверка перезагрузки находится в теме PR, а не в заголовке) | пять строк исключены из профиля (leftOut), так что это профиль 0.4.0 (отличается только дайджест списка): строки Privacy Sandbox до тех пор, пока в заголовке не будет записана проверенная перезагрузка, мастер, потому что для семейства MOKA переключатель пропущен, и та же плата зацикливается с ним |
+| rca-ai-pont | Варианты CHiQ и ERGO с пометками «Keep X». | без смены упаковки; в заголовке сохраняются примечания, добавляющие пакеты OTA, USB media, зеркалирования и TTS, которые никогда не отключаются, поэтому com.homwee.mmp.fileexplorer находится в защищенном отчете (никогда не отключается) |
+| Скайворт-SW-22SA | Отменить строку | только заголовок |
+| Sony Bravia-4K-VH2 | третий, четвертый и пятый блоки, две Азиатско-Тихоокеанские группы | группы из Азиатско-Тихоокеанского региона продолжают задавать вопросы: устройство, которое их тестировало, разрешает Sony-kd-55x85j, этот профиль соответствует отпечатку пальца ЕС |
+| tcl-43s5k | 32V5C, AU13 и бразильские агрегаты; com.mediatek.MtkDemo | MtkDemo по умолчанию выключен (выключен и проверен перезагрузкой на AU13); три строки [43S5K ONLY] уже являются строками запроса или безобидными предварительными загрузками. |
+| tcl-55s470g | обратите внимание, что Remote.service — это микрофонный мост (#1441); переименованная группа запуска | Remote.service уже находится в строке запроса и внесен в список запрещенных; заголовок переименован с использованием старых значений |
+| tcl-65c735 | блок 65С745; его дополнительные строки остаются комментариями | только заголовок |
+| tcl-ak30a5 | вторая прошивка (20250610); versionUpdateApp теперь продолжает работать; заголовок попадает в первую группу; предупреждение о том, что детские и музыкальные приложения заполняют строки стандартного рабочего стола | versionUpdateApp больше не является строкой; заголовок (теперь прочитайте еще раз) добавляет appmarket2 и versionUpdateApp для никогда не отключаемого; ffeducation, ffkaraoke и tclmusic являются задаваемыми строками, поскольку стандартный рабочий стол остается на главном экране в TCL Китае. |
+| tcl-g03-google-tv | StartandroidService теперь включен (программа обновления TCL); расширено название заставки | StartandroidService больше не является строкой; группа 1 содержит bi, logkit и обратную связь; заголовок переименован с использованием старых значений |
+| tcl-g05-google-tv | ссылка на устранение неполадок | только заголовок |
+| tcl-g07-google-tv | четвертый и пятый блоки; каналплюс Примечание | только заголовок; ChannelPlus остается в списке запрещенных (вход ТВ) |
+| tcl-g09-google-tv | Блок 55V6C и com.tcl.magiconnectfree | MagiConnect — приложение для удаленного управления телефоном и зеркалирования: ряд вопросов о кастинге |
+| tcl-g10-google-tv | Remote.service теперь включен (#1441, удаленный микрофон) | больше не ссора; все равно в запрещенном списке |
+| tcl-qm6k-google-tv | ссылка на устранение неполадок | только заголовок |
+| Томсон-32he5800 | второй блок (Франция), com.tcl.waterfall.overseas протестирован с реальным пультом после перезагрузки | водопад.overseas по умолчанию отключен (реклама) |
+| видда-mt9653 | Отменить строку | только заголовок; в профиле остается только очистка |
+| xiaomi-mi-box-s | третий и пятый блоки; группа обновлений перемещена до PatchWall | без смены упаковки; заголовок переименован с использованием старых значений. Программа обновления представляет собой строку обновлений программного обеспечения (D22), поэтому в простом режиме она остается включенной и можно вернуть PatchWall (примечание к заголовку). |
+| xiaomi-mi-box-s-2-го поколения | второй блок (772); tvqs.overseas заметки | только заголовок; tvqs.overseas остается никогда не отключаемым |
+| xiaomi-ми-тв-4а | ссылка на устранение неполадок | только заголовок |
+| xiaomi-mitv-aesp0 | третий комплект (Франция), com.xiaomo.tv.milegal | милегал и задавал вопросы (ни рекламы, ни телеметрии); mitv.service остается в списке запрещенных |
+| Xiaomi-mitv-afmu0 | Отменить строку | только заголовок |
+| Xiaomi-mitv-ansp0 | установить заметку; mitv.сервисное примечание (#1310) | только заголовок |
+| Xiaomi-mitv-astp1 | установить заметку; mitv.сервисное примечание (#1310) | только заголовок |
+| Xiaomi-mitv-mooq0 | Ввод ключевых примечаний; Android TV 11 вариант | только заголовок; hotkey.dispatcher остается никогда не отключаемым |
+| xiaomi-mitv-moor2 | четвертый телевизор на старой прошивке; необязательный второй раунд в комментариях | только заголовок |
+| Xiaomi-mitv-mssp1 | шесть групп проверенных дополнений, проверенных перезагрузкой | загрузчики телеметрии и партнерский автоматический установщик по умолчанию отключены; заставки, ТВ-менеджер, приложения Google и строки мультимедиа, строки вопросов, TalkBack — строка доступности (запрещена в списке); наборы брендов все еще находятся на рассмотрении |
 
-## Brand sets
+## Брендовые наборы
 
-The full sets keep their rows; three notes in the Amazon set now come from amazon-fire-tv-afttiff43. Every
-careful set is the 0.4.0 one, row for row: prismplus-q65-ultra-r10g leaves its new Privacy Sandbox and
-feedbackconsent lines out, so it neither switches them off nor asks for them first.
-`UP300-sure-sets.txt` has the per brand detail.
+Полные наборы сохраняют свои ряды; три ноты в наборе Amazon теперь взяты из amazon-fire-tv-afttiff43. Каждый тщательный набор — это набор 0.4.0, строка за строкой: prismplus-q65-ultra-r10g оставляет свои новые строки Privacy Sandbox и FeedbackConsent отключенными, поэтому он не выключает их и не запрашивает их в первую очередь. `UP300-sure-sets.txt` содержит информацию о каждом бренде.
 
-## Other lists
+## Другие списки
 
-com.tcl.xian.StartandroidService is a Software updates row (D22) on ffalcon-65s585c-pro and tcl-q10g-pro,
-from tcl-g03-google-tv's header at b06ab21 (TCL's updater reads the device number through it). Their lists
-did not change.
+com.tcl.xian.StartandroidService — это строка обновлений программного обеспечения (D22) на ffalcon-65s585c-pro и tcl-q10g-pro из заголовка tcl-g03-google-tv по адресу b06ab21 (программа обновления TCL считывает через нее номер устройства). Их списки не изменились.
 
-com.tcl.ffeducation and com.tcl.ffkaraoke are ask rows on the same two lists, from tcl-ak30a5's header at
-b06ab21 (the TCL China stock desktop, which stays Home, hands its kids and music rows to them).
+com.tcl.ffeducation и com.tcl.ffkaraoke — это строки запросов в одних и тех же двух списках из заголовка tcl-ak30a5 по адресу b06ab21 (стандартный рабочий стол Китая TCL, который остается дома, передает им своих детей и музыкальные строки).
 
-## The now-kept packages
+## Пакеты, которые сейчас хранятся
 
-com.tcl.xian.StartandroidService, com.tcl.versionUpdateApp, com.google.android.tv.remote.service,
-com.google.android.apps.tv.launcherx and com.google.android.tungsten.setupwraith are in no default-off
-group of any profile and in no brand set.
+com.tcl.xian.StartandroidService, com.tcl.versionUpdateApp, com.google.android.tv.remote.service, com.google.android.apps.tv.launcherx и com.google.android.tungsten.setupwraith не входят ни в одну группу отключенных по умолчанию ни в одном профиле и ни в один набор торговых марок.

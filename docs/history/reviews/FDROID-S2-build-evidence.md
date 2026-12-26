@@ -1,23 +1,19 @@
-# F-Droid buildability: evidence (stores stream S2, 2026-10-23)
+# F-Droid возможность сборки: доказательства (поток магазина S2, 23 октября 2026 г.)
 
-Everything below ran on the build host in throwaway containers under the shared build lock, from
-branch `stores-s2` (main 56802ac plus this stream's commits). The F-Droid image is the one
-F-Droid's own CI and build server use, pinned by digest in `.github/workflows/fdroid.yml`:
+Все, что указано ниже, выполнялось на хосте сборки в одноразовых контейнерах под общей блокировкой сборки из ветки `stores-s2` (основной 56802ac плюс коммиты этого потока). Образ F-Droid — это собственный образ CI и сервера сборки F-Droid, закрепленный дайджестом в `.github/workflows/fdroid.yml`:
 
-| Thing | Value |
+| Вещь | Значение |
 | :- | :- |
-| F-Droid image | `registry.gitlab.com/fdroid/fdroidserver:buildserver-trixie@sha256:1ea8bef1820bff06c2974e31b4fc4c79c364cd24231b86e71fa4b926797e0dac` (built 2026-10-21), Debian 13.7 |
-| JDK in it | Debian `openjdk-21-jdk-headless` 21.0.12.1+1-1~deb13u1 |
-| fdroidserver | git `2d1e622fbbce7eec379453983435e5b14bea22b5` (master, 2026-10-22) |
-| Gradle | `gradlew-fdroid` from the image (the wrappers are deleted, as on F-Droid): 8.9 for the launcher, 9.7.1 for the app |
-| apksigcopier | Debian 1.1.1-1 (installed by the recipe's `sudo` step) |
-| Reference build | `docker/repro` image (Temurin 21.0.12.1, pinned), `scripts/repro-build.sh` at `/src` |
+| F-Droid изображение | `registry.gitlab.com/fdroid/fdroidserver:buildserver-trixie@sha256:1ea8bef1820bff06c2974e31b4fc4c79c364cd24231b86e71fa4b926797e0dac` (построено 21 октября 2026 г.), Debian 13.7 |
+| JDK в нем | Debian `openjdk-21-jdk-headless` 21.0.12.1+1-1~deb13u1 |
+| fdroidserver | git `2d1e622fbbce7eec379453983435e5b14bea22b5` (мастер, 22 октября 2026 г.) |
+| Gradle | `gradlew-fdroid` из образа (обертки удалены, как на F-Droid): 8.9 для лаунчера, 9.7.1 для приложения |
+| apksigcopier | Debian 1.1.1-1 (устанавливается на шаге `sudo` рецепта) |
+| Эталонная сборка | `docker/repro` изображение (Темурин 21.0.12.1, закреплено), `scripts/repro-build.sh` в `/src` |
 
-## 1. Bundled APKs rebuilt from source with the committed signatures
+## 1. Связанные APK-файлы, восстановленные из исходного кода с зафиксированными подписями.
 
-`scripts/fdroid-build-tv-apks.sh` with both APKs removed, wrappers removed and upstream's
-`signingConfig` line stripped (what fdroidserver does), checkout at
-`/home/vagrant/build/tv.cleanyour.app`, Debian JDK 21:
+`scripts/fdroid-build-tv-apks.sh` с удаленными обоими APK, удаленными оболочками и удаленной строкой `signingConfig` исходной версии (что делает fdroidserver), оформить заказ на `/home/vagrant/build/tv.cleanyour.app`, Debian JDK 21:
 
 ```
 ==> launcher: assembleRelease in a copy of third_party/cleanyourtv/launcher (unsigned)
@@ -33,37 +29,22 @@ BUILD SUCCESSFUL in 1m 41s
 ==> both bundled APKs rebuilt from source and match their pins
 ```
 
-Then the app build in the same container ran `:core:trust:verifyCurtainPin` and
-`:core:trust:verifyLauncherPin` unchanged ("bundled launcher matches its pin: 42692e10..., signer
-57641815..."). The signature blocks (`android/platform/signatures/<asset>/APKSigningBlock` and
-`APKSigningBlockOffset`) were made with `apksigcopier extract` from the committed signed APKs; the
-new `forge_extract_signature` helper (used by `build-launcher-on-forge.sh` and
-`build-curtain-on-forge.sh` after signing) produced byte identical files from the bundled launcher.
+Затем сборка приложения в том же контейнере запускалась `:core:trust:verifyCurtainPin` и `:core:trust:verifyLauncherPin` без изменений («входящая в комплект программа запуска соответствует его PIN-коду: 42692e10..., подписчик 57641815...»). Блоки подписи (`android/platform/signatures/<asset>/APKSigningBlock` и `APKSigningBlockOffset`) были созданы с помощью `apksigcopier extract` из зафиксированных подписанных APK; новый помощник `forge_extract_signature` (используемый `build-launcher-on-forge.sh` и `build-curtain-on-forge.sh` после подписания) создавал файлы, идентичные по байтам, из встроенной программы запуска.
 
-## 2. JDK: no re-pin needed
+## 2. JDK: повторная фиксация не требуется.
 
-The pinned launcher was built on Temurin 17 (LAUNCHER-250-build-output.txt). The unsigned launcher
-built on Debian's JDK 21 plus the committed signature block is the pinned APK byte for byte
-(section 1), so 17 and 21 give the same launcher 2.5 and PinnedLauncher stays. The curtain was
-already built on JDK 21 and matches too. `build-launcher-on-forge.sh` now builds on
-`eclipse-temurin:21-jdk` so future launcher pins come from the JDK major F-Droid uses; it was not
-re-run (re-signing is a key operation and nothing changed).
+Прикрепленный лаунчер собран на Темурине 17 (LAUNCHER-250-build-output.txt). Неподписанная программа запуска, построенная на базе JDK 21 Debian плюс зафиксированный блок подписи, представляет собой закрепленный APK байт за байтом (раздел 1), поэтому 17 и 21 дают одну и ту же программу запуска 2.5, а PinnedLauncher остается. Занавес уже был построен на JDK 21 и тоже соответствует. `build-launcher-on-forge.sh` теперь основан на `eclipse-temurin:21-jdk`, поэтому будущие кнопки запуска будут исходить из основных вариантов использования JDK F-Droid; он не был перезапущен (переподписка является ключевой операцией и ничего не изменилось).
 
-## 3. App determinism in F-Droid's environment
+## 3. Детерминизм приложений в среде F-Droid
 
-| Run | Image, JDK | Checkout path | CPUs (JVM) | Gradle | Bundled APKs | Unsigned `app-release` SHA-256 |
+| Беги | Изображение, JDK | Путь оформления заказа | Процессоры (JVM) | Gradle | Пакеты APK | Без знака `app-release` SHA-256 |
 | :- | :- | :- | :- | :- | :- | :- |
-| Reference | docker/repro, Temurin 21 | `/src` | 4 | wrapper, `--no-build-cache` | committed | `9d10f5bebcfedbbd940d33c44aece4d6f23783a2e355edd16a612355c0b64cf4` |
-| F-Droid-like | buildserver, Debian 21 | `/home/vagrant/build/tv.cleanyour.app` | 8 | gradlew-fdroid in `app/` | rebuilt (section 1) | `9d10f5bebcfedbbd940d33c44aece4d6f23783a2e355edd16a612355c0b64cf4` |
-| `fdroid build` | buildserver, Debian 21 | `/home/vagrant/work/data/build/tv.cleanyour.app` | 2 | fdroidserver, empty Gradle home | rebuilt by the recipe | compared with the published 0.2.0 APK: match |
-| `scripts/fdroid-check.sh` | buildserver (by digest), Debian 21 | `/home/vagrant/fdroiddata/build/tv.cleanyour.app` | 4 | fdroidserver, empty Gradle home and SDK | rebuilt by the recipe | `9d10f5bebcfedbbd940d33c44aece4d6f23783a2e355edd16a612355c0b64cf4`, compare: match |
+| Ссылка | докер/репро, Темурин 21 | `/src` | 4 | обертка, `--no-build-cache` | совершенный | `9d10f5bebcfedbbd940d33c44aece4d6f23783a2e355edd16a612355c0b64cf4` |
+| F-Droid-подобный | сервер сборки, Debian 21 | `/home/vagrant/build/tv.cleanyour.app` | 8 | gradlew-fdroid в `app/` | перестроен (раздел 1) | `9d10f5bebcfedbbd940d33c44aece4d6f23783a2e355edd16a612355c0b64cf4` |
+| `fdroid build` | сервер сборки, Debian 21 | `/home/vagrant/work/data/build/tv.cleanyour.app` | 2 | fdroidserver, пустой дом Gradle | восстановлен по рецепту | по сравнению с опубликованной версией 0.2.0 APK: совпадение |
+| `scripts/fdroid-check.sh` | сервер сборки (по дайджесту), Debian 21 | `/home/vagrant/fdroiddata/build/tv.cleanyour.app` | 4 | fdroidserver, пустой Gradle домашний и SDK | восстановлен по рецепту | `9d10f5bebcfedbbd940d33c44aece4d6f23783a2e355edd16a612355c0b64cf4`, сравнить: совпадение |
 
-No drift: the same bytes across JDK vendor, path, CPU count (2, 4 and 8), Gradle launcher and a
-cold or warm Gradle home. `assets/dexopt/baseline.prof` (profileinstaller, from the libraries'
-profiles; the app has no `baseline-prof.txt` of its own) is part of those identical bytes, so it
-needs no workaround (unlike the rebuild loop some apps carry in fdroiddata). The app has had no
-APK-relevant change since v0.2.0, so the published 0.2.0 APK is the right reference; the `fdroid
-build` run printed:
+Никакого дрейфа: одни и те же байты для JDK поставщика, пути, количества процессоров (2, 4 и 8), Gradle средства запуска и холодного или теплого Gradle дома. `assets/dexopt/baseline.prof` (profileinstaller, из профилей библиотек; приложение не имеет собственного `baseline-prof.txt`) является частью этих идентичных байтов, поэтому не требует обходного пути (в отличие от цикла перестройки, который некоторые приложения содержат в fdroiddata). В приложении не было изменений, связанных с APK, начиная с версии 0.2.0, поэтому опубликованная версия 0.2.0 APK является подходящей ссылкой; прогон `fdroid build` напечатал:
 
 ```
 INFO: Successfully built tv.cleanyour.app:2 from 7e9f5fecec8c9f8c5b269159adb4815d9436af9b
@@ -73,7 +54,7 @@ INFO: supplied reference binary has allowed signer eaf7af3867bb29ff4bb038854842c
 INFO: 1 build succeeded
 ```
 
-and the same check through `scripts/fdroid-check.sh` (what the CI job runs):
+и та же проверка через `scripts/fdroid-check.sh` (что выполняет задание CI):
 
 ```
 ==> tv.cleanyour.app 0.2.0 (2) at 6966dbaab80a85060cee7f55d110e8a512094d63, gradle flavour: yes
@@ -82,51 +63,23 @@ signer eaf7af3867bb29ff4bb038854842c93f42ffe4198a087e611cb18f925201cd65 is in Al
 match: the signed APK is the F-Droid build plus our signature; F-Droid will publish it
 ```
 
-Toolchain resolver: the foojay settings plugin is removed from `settings.gradle.kts` (and its two
-entries from `gradle/verification-metadata.xml`). The JVM modules' `jvmToolchain(21)` is satisfied
-by the JDK that runs Gradle; every run above built without it, so the recipe needs no prebuild for it.
+Распознаватель Toolchain: плагин настроек foojay удален из `settings.gradle.kts` (и две его записи из `gradle/verification-metadata.xml`). `jvmToolchain(21)` модулей JVM удовлетворяется JDK, который запускает Gradle; каждый прогон выше построен без него, поэтому рецепт не требует предварительной сборки.
 
-Scanner: fdroidserver's scanner removes the wrapper jars and the two APKs and finds nothing else
-except the two `APKSigningBlock` files (binary, no extension), which the recipe lists in
-`scanignore`. fdroidserver also strips the `signingConfig` lines from the upstream launcher's and the
-module-card fixture project's `build.gradle` (logged as "Cleaned build.gradle of keysigning
-configs"); neither changes the outputs.
+Сканер: сканер fdroidserver удаляет jar-файлы-обертки и два APK-файла и не находит ничего, кроме двух файлов `APKSigningBlock` (двоичных, без расширения), которые в рецепте указаны в `scanignore`. fdroidserver также удаляет строки `signingConfig` из исходной программы запуска и проекта крепления модуля-карты `build.gradle` (записывается как «Очищенный build.gradle конфигураций подписи ключей»); ни один из них не меняет выходные данные.
 
-## 4. Theme wallpaper licence
+## 4. Лицензия на обои для темы
 
-The app bundles from upstream `themes/` (core/spec `bundleThemes`): `default/config.json`,
-`aurora/config.json`, `aurora/wallpaper.jpg` and `six-columns/config.json`. The only picture is
-`themes/aurora/wallpaper.jpg` (1920x1080 JPEG, 92,891 bytes, a soft teal and violet gradient on
-navy with grain), added by the upstream author (Gathin23) in upstream commit b01bb94 (2026-10-19,
-"themes/: default, aurora and six-columns"). The upstream repository is MIT ("Copyright (c) 2026
-Gathin"); there is no separate licence, credit or source for the picture anywhere upstream (README,
-themes/README.md, commit message), and the JPEG carries no EXIF or creator metadata.
-`themes/dussehra/wallpaper.jpg` is not bundled.
+Пакеты приложений из исходной версии `themes/` (ядро/спецификация `bundleThemes`): `default/config.json`, `aurora/config.json`, `aurora/wallpaper.jpg` и `six-columns/config.json`. Единственное изображение — `themes/aurora/wallpaper.jpg` (1920x1080 JPEG, 92 891 байт, мягкий бирюзово-фиолетовый градиент на темно-синем с зернистостью), добавленное автором исходной версии (Gathin23) в коммите исходной версии b01bb94 (19 октября 2026 г., «themes/: default, aurora and Six-columns»). Восходящий репозиторий — MIT («Авторские права (c) 2026 Gathin»); нигде в исходной версии изображения нет отдельной лицензии, авторства или источника (README, themes/README.md, сообщение о фиксации), а JPEG не содержит EXIF ​​или метаданных создателя. `themes/dussehra/wallpaper.jpg` не входит в комплект.
 
-Finding: the picture is the author's own contribution to an MIT repository, so it is most likely
-MIT like the rest, but that is not stated anywhere. Not clearly free on paper. Proposed fix, without
-changing upstream ourselves: ask Gathin to confirm in writing (an upstream issue reply, or a line
-in `themes/README.md` such as "The wallpapers in this folder are original works and MIT licensed
-like the rest of the repository") and link it in the F-Droid merge request (`docs/fdroid/MERGE-REQUEST.md`
-has the place). If he cannot confirm, drop `aurora/wallpaper.jpg` from `bundleThemes` (the aurora
-theme then shows its background colour) or replace it with a gradient we generate in the build.
-THIRD-PARTY-NOTICES now names the bundled themes under the upstream MIT entry.
+Вывод: картинка является собственным вкладом автора в репозиторий MIT, поэтому скорее всего она MIT такая же, как и остальные, но это нигде не указано. На бумаге это не совсем бесплатно. Предлагаемое исправление без внесения изменений в исходную версию самостоятельно: попросите Gathin подтвердить в письменной форме (ответ на проблему в исходной ветке или строку в `themes/README.md`, например «Обои в этой папке являются оригинальными произведениями и MIT лицензированы, как и остальная часть репозитория») и свяжите ее в F-Droid мерж-реквесте (`docs/fdroid/MERGE-REQUEST.md` имеет место). Если он не может подтвердить, уберите `aurora/wallpaper.jpg` из `bundleThemes` (тема полярного сияния тогда покажет цвет фона) или замените его градиентом, который мы создадим в сборке. В УВЕДОМЛЕНИЯХ ТРЕТЬИХ ЛИЦ теперь связанные темы именуются в исходной записи MIT.
 
-## 5. Metadata validation
+## 5. Проверка метаданных
 
-On `docs/fdroid/tv.cleanyour.app.yml` with fdroiddata's current `config/categories.yml`:
-`fdroid readmeta` ok, `fdroid lint tv.cleanyour.app` exit 0 with no findings, and the committed file
-is `fdroid rewritemeta`'s own output (it wraps the long `Binaries` URL and orders `prebuild` before
-`scanignore`). `.github/workflows/fdroid.yml`: actionlint clean; shellcheck clean on
-`scripts/fdroid-build-tv-apks.sh` and `scripts/fdroid-check.sh`.
+На `docs/fdroid/tv.cleanyour.app.yml` с текущим `config/categories.yml` fdroiddata: `fdroid readmeta` ок, `fdroid lint tv.cleanyour.app` выходит 0 без результатов, а зафиксированный файл является собственным выводом `fdroid rewritemeta` (он оборачивает длинные `Binaries` URL и упорядочивает `prebuild` перед `scanignore`). `.github/workflows/fdroid.yml`: очистка actionlint; очистка оболочки на `scripts/fdroid-build-tv-apks.sh` и `scripts/fdroid-check.sh`.
 
-## 6. The merged tree for 0.3.0 (store flavours, `gradle: [full]`)
+## 6. Объединенное дерево для 0.3.0 (вкусы магазина, `gradle: [full]`)
 
-After the store flavours (S1) and this stream were merged, the recipe builds the `full` flavour
-(`assembleFullRelease`, output `app/build/outputs/apk/full/release/app-full-release-unsigned.apk`),
-and `scripts/fdroid-check.sh` checks that the APK fdroid build collected is that file. Run on commit
-98b3d1270de29eb1c2301eb648c1aa7fbeabc98e (versionName 0.3.0, versionCode 3) in the same pinned image
-and fdroidserver commit as above:
+После объединения версий хранилища (S1) и этого потока рецепт создает версию `full` (`assembleFullRelease`, выходные данные `app/build/outputs/apk/full/release/app-full-release-unsigned.apk`), а `scripts/fdroid-check.sh` проверяет, что собранная сборка APK fdroid является этим файлом. Запустите фиксацию 98b3d1270de29eb1c2301eb648c1aa7fbeabc98e (имя версии 0.3.0, код версии 3) в том же закрепленном изображении и фиксацию fdroidserver, как указано выше:
 
 ```
 ==> tv.cleanyour.app 0.3.0 (3) at 98b3d1270de29eb1c2301eb648c1aa7fbeabc98e, gradle flavour full (assembleFullRelease)
@@ -136,15 +89,6 @@ INFO: Successfully built tv.cleanyour.app:3 from 98b3d1270de29eb1c2301eb648c1aa7
 84a9f044a4d2b9a253f8ae6af3e03165121105e7536e64570cbac421174a2ac4  tv.cleanyour.app_3-unsigned.apk
 ```
 
-`scripts/release-on-forge.sh --test-key` on the same commit (docker/repro, two clean builds):
-unsigned full APK `84a9f044a4d2b9a253f8ae6af3e03165121105e7536e64570cbac421174a2ac4` in both, the
-same bytes as the F-Droid build; signed with a throwaway key, `apksigcopier compare: match` and
-"22 of 22 checks passed (full)"; the play AAB
-`dc4f2c1284fa7a1623bebd3a4c69cd0c7fc8382d459cbea5d5df9a856f32235d` in both, "25 of 25 checks passed
-(play, bundle)". The full check build on that commit (eclipse-temurin JDK 21) gave the same full APK.
+`scripts/release-on-forge.sh --test-key` в одном коммите (docker/repro, две чистые сборки): беззнаковые полные APK `84a9f044a4d2b9a253f8ae6af3e03165121105e7536e64570cbac421174a2ac4` в обеих, те же байты, что и в сборке F-Droid; подписан одноразовым ключом, `apksigcopier compare: match` и «22 из 22 проверок пройдены (полные)»; игра AAB `dc4f2c1284fa7a1623bebd3a4c69cd0c7fc8382d459cbea5d5df9a856f32235d` в обоих случаях: «Пройдено 25 из 25 проверок (игра, связка)». Полная проверка этого коммита (eclipse-temurin JDK 21) дала тот же полный APK.
 
-Metadata on that commit: `fdroid readmeta` ok, `fdroid lint tv.cleanyour.app` exit 0, and
-checkupdates' own version detection (`common.manifest_paths` and `parse_androidmanifests` on
-`app/build.gradle.kts`, flavour full) reads versionName 0.3.0 and versionCode 3, as in the recipe.
-`fdroid rewritemeta` changes only the placeholder comment above `commit: v0.3.0`, which goes at
-submission with the full commit hash.
+Метаданные этого коммита: `fdroid readmeta` ок, `fdroid lint tv.cleanyour.app` выход 0, а собственное определение версии checkupdates (`common.manifest_paths` и `parse_androidmanifests` на `app/build.gradle.kts`, полная версия) считывает имя версии 0.3.0 и код версии 3, как в рецепте. `fdroid rewritemeta` изменяет только комментарий-заполнитель выше `commit: v0.3.0`, который отправляется при отправке с полным хэшем фиксации.

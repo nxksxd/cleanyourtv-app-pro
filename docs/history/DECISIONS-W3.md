@@ -1,89 +1,30 @@
-# W3 decisions: DSL, executor, journal
+# Решения W3: DSL, исполнитель, журнал
 
-Stream W3 (`:core:ops`, `:core:planner`, `:core:engine`), 2026-10-19. This file starts with the
-owner's fixes for the Fable R1 gate review (`app-design/reviews/R1-W3.md`, verdict PASS WITH
-FIXES). R1's own commits (3db9946, ea5ffdb, eca86e0) carry F1 to F7. Spec amendments the
-coordinator must carry into PRODUCT-SPEC are in `RFCS.md`.
+Поток W3 (`:core:ops`, `:core:planner`, `:core:engine`), 19 октября 2026 г. Этот файл начинается с исправлений владельца для обзора ворот Fable R1 (`app-design/reviews/R1-W3.md`, вердикт ПРОЙДЕН С ИСПРАВЛЕНИЯМИ). Собственные коммиты R1 (3db9946, ea5ffdb, eca86e0) переносят F1 на F7. Поправки к спецификациям, которые координатор должен внести в PRODUCT-SPEC, находятся в `RFCS.md`.
 
-## Decisions taken inside W3
+## Решения, принятые в рамках W3
 
-- D-W3-1 (R-1) The two takeover layers are ordered by time. The planner arms the watchdog for
-  150 s (`DefaultPlanner.WATCHDOG_SECONDS`): the phone's longest confirm window (120 s without a
-  thumbnail, D23) plus 30 s for the section's steps between arming and the check screen (stock
-  disable, the wizard disable, `set-home-activity`, `resolve-activity`, the check screen's
-  thumbnail). This keeps every user-facing number of the spec: the countdown on S4b is still 90 s,
-  or 120 s per D23. Only the TV-side timer moves, from 120 s to 150 s (inside the 30 to 300 grammar,
-  so goldens 16 and 17, which render a 120 s case, are unchanged). As a guard that holds whatever
-  the steps cost, the engine also caps the phone's deadline at the watchdog's deadline minus 10 s
-  (`DefaultEngine.WATCHDOG_MARGIN_MS`, measured from the monotonic time of the `Section ARMED`
-  record, which is written before the arm line is sent). With 150 s the cap does not bite on any
-  normal run; it does on a slow TV or with a planner configured for a shorter watchdog, and it
-  shortens the countdown rather than letting a "Yes" land after the watchdog fired. Spec text to
-  amend: RFC-W3-1. Tests: `SectionTest.withoutAThumbnailThePhoneDeadlineIsEarlierThanTheWatchdogs`,
-  `SectionTest.aShortWatchdogCapsThePhoneDeadline`, the deadline assertion in
-  `SectionTest.yesISeeItConfirmsTheSection`, `PlannerTest.rebootIsItsOwnPlanAndTheWatchdogOutlastsThePhonesWindow`.
-- D-W3-2 (R-2) Resume with a plan file that is missing, tampered or from another TV builds step R
-  from the journal when the journal shows an open section (`JournalStepR`): the token from the
-  `Section ARMED` record; the arm step's `Begin` (its `stock` is the home screen the watchdog would
-  restore; no arm `Begin` means nothing on the TV changed, and the run is abandoned as before); every
-  `Disable` `Begin` inside the section, inverted to `Enable`; the `SetHome` `Begin`'s prior home
-  (else the arm's stock). It runs `ConfirmHome`, `KillWatchdog`, the enables, `SetHome`,
-  `VerifyHome`, `PressHome` through the same step R code (journaled, step R vocabulary only,
-  re-rendered), then ends the run `ABANDONED` with `home = CONNECTION_LOST`. While the TV is not
-  connected nothing runs and the journal stays open, so the next resume runs it. A failure pauses
-  with the error and the section open; continue, undo and abandon all retry step R and then
-  abandon. Without an open section the old behaviour stays (journal `End(ABANDONED)`, `Idle`).
-  Tests: `ResumeTest.anUntrustedPlanFileWithAnOpenSectionStillGetsStepRFromTheJournal` (missing,
-  tampered, with the wizard quirk; also disconnected first), `ResumeTest.aFailingJournalStepRPausesAndContinueRetriesIt`.
-- D-W3-3 (R-3) `DefaultPlanner` takes `profiles: ProfileSource? = null` as its last, defaulted
-  constructor parameter, so the R0: 15 constructor still compiles (no RFC needed). SwitchOff and
-  Leftovers now use the planner's full rule (`protectedReason`: the denylist with the profile, so
-  `never_disable`; the profile's stock launchers and every HOME claimant; the wizard only inside the
-  switch). PutBack refuses the profile's wizard under the takeover quirk while our launcher is HOME
-  (issue #49: the wizard would take the Home button back). Setup keeps using the request's
-  resolution. `ProfileSource.resolve` is `suspend`; the planner is a plain function (frozen), so it
-  calls it once per plan through `runBlocking`, lazily, only for those requests. The bundled source
-  (`BundledProfileSource.resolve`) never suspends, so this returns at once. W8 wires
-  `DefaultPlanner(..., profiles = <the app's ProfileSource>)`. Test: `PlannerTest.manageRequestsApplyTheProfile`.
-- D-W3-4 (R-13) The executor's live check adds the home screen rule: a `Disable` of the run
-  snapshot's resolved HOME or any HOME claimant is refused (`ProtectedPackage`, "protected: it is
-  the TV's own home screen ...", the line never sent) unless the step is inside the open guarded
-  section. Only `Disable`: an `Uninstall` of our launcher after "use the TV's own home screen" must
-  still pass. Test: `EngineTest.theLiveCheckRefusesToSwitchOffAHomeScreenOutsideTheSection`.
-- D-W3-5 (RFC-W8-5) `PlanRequest.Reboot` and `PlanKind.REBOOT` are added to the frozen
-  `Planner.kt` (accepted on main). The plan is one `Op.Reboot` step (`CONTINUE`, narration
-  "Restarting the TV"), journaled like any write. `Op.Reboot` keeps its rendered privilege
-  `TAKEOVER` (golden 51 unchanged); the gate skips a plan of kind `REBOOT` whose steps are all
-  `Reboot`, so a write plan relabelled `REBOOT` (the kind is not under the hash) is still gated.
-  Tests: `EngineTest.aRebootPlanIsJournaledAndNotGated`, the planner test above.
-- D-W3-6 (RFC-W2-1) The single-call-site lint admits `:adb:session`'s one opt-in: in
-  `adb/session/src/main/` exactly one `@OptIn(RawShell::class)` in all, directly on
-  `internal object SessionLines`, no file-wide opt-in, no propagating `@RawShell`, and at most five
-  `ShellLine(` constructions in that file (comments ignored). W2's `Support.kt` meets it as it
-  stands on w2. Tests: `SingleCallSiteLintTest.shellLinesAreBuiltOnlyByTheRendererTheProbeAndThePlanCodec`,
-  `SingleCallSiteLintTest.theSessionLinesRuleAcceptsOneOptInAndRefusesAnyOther`.
+- D-W3-1 (R-1) Два уровня передачи упорядочены по времени. Планировщик ставит сторожевой таймер на 150 с (`DefaultPlanner.WATCHDOG_SECONDS`): самое длинное окно подтверждения телефона (120 с без миниатюры, D23) плюс 30 с на шаги раздела между постановкой на охрану и экраном проверки (отключение акций, отключение мастера, `set-home-activity`, `resolve-activity`, миниатюра экрана проверки). При этом сохраняется каждый номер спецификации, указанный пользователем: обратный отсчет на S4b по-прежнему составляет 90 с или 120 с на D23. Только таймер на ТВ-стороне перемещается со 120 до 150 с (внутри грамматики от 30 до 300, поэтому золотые значения 16 и 17, которые отображают случай 120 с, остаются неизменными). В качестве охранника, который удерживает любую стоимость шагов, движок также ограничивает крайний срок телефона до крайнего срока сторожевого таймера минус 10 с (`DefaultEngine.WATCHDOG_MARGIN_MS`, отсчитываемого от монотонного времени записи `Section ARMED`, которая записывается до отправки линии руки). За 150 с кепка не кусается ни при каком обычном запуске; это происходит на медленном телевизоре или с планировщиком, настроенным на более короткий сторожевой таймер, и он сокращает обратный отсчет вместо того, чтобы позволить приземлиться «Да» после срабатывания сторожевого таймера. Текст спецификации для изменения: RFC-W3-1. Тесты: `SectionTest.withoutAThumbnailThePhoneDeadlineIsEarlierThanTheWatchdogs`, `SectionTest.aShortWatchdogCapsThePhoneDeadline`, утверждение крайнего срока в `SectionTest.yesISeeItConfirmsTheSection`, `PlannerTest.rebootIsItsOwnPlanAndTheWatchdogOutlastsThePhonesWindow`.
+- D-W3-2 (R-2) Возобновление с файлом плана, который отсутствует, подделан или получен из другого телевизора, создает шаг R из журнала, когда журнал показывает открытый раздел (`JournalStepR`): токен из записи `Section ARMED`; шаг руки `Begin` (это `stock` — это главный экран, который сторожевой таймер восстановит; отсутствие руки `Begin` означает, что на телевизоре ничего не изменилось, и бег прекращается, как и раньше); каждые `Disable` `Begin` внутри секции инвертированы в `Enable`; предыдущий дом `SetHome` `Begin` (в противном случае приклад руки). Он запускает `ConfirmHome`, `KillWatchdog`, разрешения, `SetHome`, `VerifyHome`, `PressHome` через один и тот же код шага R (в журнале, только словарь шага R, перерисовывается), а затем завершает выполнение `ABANDONED` с `home = CONNECTION_LOST`. Пока телевизор не подключен, ничего не запускается и журнал остается открытым, поэтому при следующем возобновлении он запускается. Сбой приостанавливается с ошибкой и открытием раздела; продолжить, отменить и отказаться от всех повторов шага R, а затем отказаться. Без открытого раздела сохраняется старое поведение (журнал `End(ABANDONED)`, `Idle`). Тесты: `ResumeTest.anUntrustedPlanFileWithAnOpenSectionStillGetsStepRFromTheJournal` (отсутствует, подделан, с причудой волшебника; также сначала отключен), `ResumeTest.aFailingJournalStepRPausesAndContinueRetriesIt`.
+- D-W3-3 (R-3) `DefaultPlanner` принимает `profiles: ProfileSource? = null` в качестве последнего параметра конструктора по умолчанию, поэтому конструктор R0: 15 все равно компилируется (RFC не требуется). SwitchOff и Leftovers теперь используют полное правило планировщика (`protectedReason`: список запретов с профилем, поэтому `never_disable`; стандартные программы запуска профиля и каждый претендент HOME; мастер только внутри переключателя). PutBack отказывается от мастера профиля из-за причуды захвата, пока наша программа запуска находится в режиме HOME (проблема № 49: мастер возвращает кнопку «Домой»). Программа установки продолжает использовать разрешение запроса. `ProfileSource.resolve` — это `suspend`; планировщик — это простая функция (замороженная), поэтому он вызывает ее один раз для каждого плана до `runBlocking`, лениво, только для этих запросов. Связанный источник (`BundledProfileSource.resolve`) никогда не приостанавливается, поэтому он возвращается сразу. Провода W8 `DefaultPlanner(..., profiles = <the app's ProfileSource>)`. Тест: `PlannerTest.manageRequestsApplyTheProfile`.
+- D-W3-4 (R-13) Проверка исполнителя в реальном времени добавляет правило главного экрана: `Disable` разрешенного HOME снимка запуска или любому заявителю HOME отказано (`ProtectedPackage`, «защищено: это собственный главный экран телевизора ...», строка никогда не отправляется), если только шаг не находится внутри открытого защищенного раздела. Только `Disable`: `Uninstall` нашей программы запуска после «использовать главный экран телевизора» все равно должно пройти. Тест: `EngineTest.theLiveCheckRefusesToSwitchOffAHomeScreenOutsideTheSection`.
+- D-W3-5 (RFC-W8-5) `PlanRequest.Reboot` и `PlanKind.REBOOT` добавляются к замороженным `Planner.kt` (принимаются в основном). План состоит из одного `Op.Reboot` шага (`CONTINUE`, повествование «Перезапуск телевизора»), ведётся в журнале, как и любой другой человек. `Op.Reboot` сохраняет предоставленную привилегию `TAKEOVER` (золотой 51 без изменений); шлюз пропускает план типа `REBOOT`, все шаги которого равны `Reboot`, поэтому план записи, переименованный в `REBOOT` (вид не находится под хэшем), по-прежнему является закрытым. Тесты: `EngineTest.aRebootPlanIsJournaledAndNotGated`, тест планировщика выше.
+- D-W3-6 (RFC-W2-1) Проверка сайта с одним вызовом допускает одно согласие `:adb:session`: в `adb/session/src/main/` ровно одно `@OptIn(RawShell::class)` всего, непосредственно на `internal object SessionLines`, без согласия на уровне всего файла, без распространения `@RawShell` и не более пяти конструкций `ShellLine(` в этом файле. (комментарии игнорируются). `Support.kt` W2 соответствует ему, поскольку он стоит на w2. Тесты: `SingleCallSiteLintTest.shellLinesAreBuiltOnlyByTheRendererTheProbeAndThePlanCodec`, `SingleCallSiteLintTest.theSessionLinesRuleAcceptsOneOptInAndRefusesAnyOther`.
 
-## The Low findings
+## Низкие выводы
 
-| # | Outcome | What and why | Test |
+| # | Результат | Что и почему | Тест |
 | :- | :- | :- | :- |
-| R-4 | Spec amended (RFC-W3-2), code unchanged | `RestartHome` stays one step with two lines, as `ArmHomeWatchdog` (now `rm -f` then the template, F2) already is: the executor runs a step's lines in order and journals all of them in the one `Begin` before the first is sent, so the journal is no weaker. Splitting would give one op two step indices and two `Done` records, which the plan, the hash and `ChangeRecords` do not model. Milestone: the coordinator's spec pass at the W3 merge | existing golden 27 |
-| R-5 | Fixed | After an `Install` or `InstallStream` verifies by `versionCode`, the engine reads `Prober.installedSha256` and fails the step on a mismatch or an unreadable hash ("installed apk sha256 X, got Y"). Applies to every install (module and launcher); the in-doubt re-verify on resume uses the same check | `EngineTest.anInstallIsCheckedAgainstTheInstalledApksHash` |
-| R-6 | Fixed | An undo removes each step it undid from `done`; a run whose journal holds a `Rollback` written while no section was open (`Replay.undoStarted`) resumes as an undo, and `continueRun` on such a run carries on the undo (with the undo's gate) instead of running forward. Also fixed on the way: the undo loop iterated `done.reversed()`, which on JDK 21 is a live view of the set; it now iterates a copy. A non-ADB failure in any background job now lands in `Paused(STEP_FAILED)` instead of escaping the coroutine | `ResumeTest.aCutOffUndoCarriesOnUndoingAfterResume` |
-| R-7 | Fixed | A `SESSION_END` step whose line or verify read hits the closed socket is journaled `Done(verified = false)` | `EngineTest.aSessionEndStepThatLosesTheSocketIsNotVerified` |
-| R-9 | Fixed | When `FileJournal` creates a journal file it forces the file's directory once, and the parent of every directory it had to create (`FileJournal.syncDir`, a read channel on the directory; false where the platform does not allow it, which Android's Linux does) | assertion in `FileJournalTest.appendsForcesAndReadsBack` (on Linux) |
-| R-10 | Fixed | `useStockHome` skips its `Enable` when the undo already plans `Enable` or `DefaultState` for the package, so a stock launcher (or wizard) whose original state was `DEFAULT` ends `DEFAULT` | `PlannerTest.undoEverythingLeavesAnOriginallyDefaultStockLauncherDefault` |
-| R-12 | Fixed in the verify; W8 trims | The settings verify compares the read value with the written one without trailing spaces (the read's lines are trimmed; leading spaces survive), so an untrimmed name applies and verifies. The renderer does not refuse an untrimmed value: a prior value read from the TV with a trailing space would then make `UndoEverything` refuse the whole plan. W8 still trims the typed name (milestone: W8's device name screen) | cases in `CheckTest` |
+| R-4 | Спецификация изменена (RFC-W3-2), код не изменен. | `RestartHome` остается одним шагом с двумя строками, как `ArmHomeWatchdog` (теперь `rm -f`, затем шаблон, F2) уже есть: исполнитель запускает строки шага по порядку и записывает их все в один `Begin` перед отправкой первой, поэтому журнал не становится слабее. Разделение даст один индекс двух шагов и две записи `Done`, которые план, хеш и `ChangeRecords` не моделируют. Этап: утверждение координатора при слиянии W3 | существующий золотой 27 |
+| R-5 | Исправлено | После проверки `Install` или `InstallStream` с помощью `versionCode` движок считывает `Prober.installedSha256` и не выполняет шаг из-за несоответствия или нечитаемого хеша («установлен apk sha256 X, получен Y»). Применяется к каждой установке (модулю и лаунчеру); сомнительная повторная проверка резюме использует ту же проверку | `EngineTest.anInstallIsCheckedAgainstTheInstalledApksHash` |
+| R-6 | Исправлено | Отмена удаляет каждый отмененный шаг с `done`; прогон, в журнале которого записано `Rollback`, пока ни один раздел не был открыт (`Replay.undoStarted`), возобновляется как отмена, а `continueRun` в таком прогоне продолжает откат (с воротами отмены) вместо движения вперед. Также исправлено: цикл отмены повторялся `done.reversed()`, что на JDK 21 представляет собой просмотр набора в реальном времени; теперь он повторяет копию. Сбой любого фонового задания, отличный от ADB, теперь приводит к `Paused(STEP_FAILED)` вместо выхода из сопрограммы. | `ResumeTest.aCutOffUndoCarriesOnUndoingAfterResume` |
+| R-7 | Исправлено | Шаг `SESSION_END`, чья строка или проверка чтения попадает в закрытый сокет, записывается в журнал `Done(verified = false)` | `EngineTest.aSessionEndStepThatLosesTheSocketIsNotVerified` |
+| R-9 | Исправлено | Когда `FileJournal` создает файл журнала, он один раз принудительно указывает каталог файла и родительский элемент каждого каталога, который он должен был создать (`FileJournal.syncDir`, канал чтения в каталоге; false, если платформа не позволяет это, что делает Linux в Android) | утверждение в `FileJournalTest.appendsForcesAndReadsBack` (на Linux) |
+| R-10 | Исправлено | `useStockHome` пропускает `Enable`, когда отмена уже запланирована `Enable` или `DefaultState` для пакета, поэтому стандартная программа запуска (или мастер), исходное состояние которой было `DEFAULT`, заканчивается `DEFAULT` | `PlannerTest.undoEverythingLeavesAnOriginallyDefaultStockLauncherDefault` |
+| R-12 | Исправлено в проверке; W8 планки | Проверка настроек сравнивает прочитанное значение с записанным без конечных пробелов (строки чтения обрезаются; начальные пробелы сохраняются), поэтому применяется и проверяется необрезанное имя. Средство визуализации не отклоняет необрезанное значение: предварительное значение, считанное с телевизора с конечным пробелом, приведет к тому, что `UndoEverything` откажется от всего плана. W8 по-прежнему обрезает введенное имя (этап: экран имени устройства W8) | случаи в `CheckTest` |
 
-R-8 (Low, the resolver focus) is not in this round: it needs main's `:core:model`, which admits
-`android`. At the merge the `runCatching` in `DefaultPlanner.takeover` (rollbackIfFocus) becomes
-plain code and the resolver joins the `SectionTest` focus cases; the tests' reflection fallback
-for `android` keeps working because it tries the constructor first. R-11 (Info) is W8's: after
-"abandon" while disconnected with an open section, show "Reconnect to the TV to put the old home
-screen back" and retry after the reconnect.
+R-8 (Низкий, фокус решателя) не участвует в этом раунде: ему нужен основной `:core:model`, который допускает `android`. При слиянии `runCatching` в `DefaultPlanner.takeover` (rollbackIfFocus) становится простым кодом, и распознаватель присоединяется к случаям фокуса `SectionTest`; Резервный вариант отражения тестов для `android` продолжает работать, потому что сначала он пробует конструктор. R-11 (Информация) - это W8: после "отказаться" при отключении с открытым разделом показать "Повторно подключиться к телевизору, чтобы вернуть старый главный экран" и повторить попытку после повторного подключения.
 
-## Goldens
+## Голденс
 
-No rendered line changed in this round: no golden file was re-recorded. Goldens 16 and 17 (which
-W2's PmGuard copies) still render the 120 s case they always did; the planner's 150 s reaches a
-plan, not a golden.
+Ни одна отрендеренная линия не изменилась в этом раунде: ни один золотой файл не был перезаписан. Goldens 16 и 17 (которые копирует PmGuard W2) по-прежнему отображают случай 120 с, который они всегда делали; планировщик за 150 с достигает плана, а не золотого.

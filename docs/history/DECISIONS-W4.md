@@ -1,135 +1,42 @@
-# W4 decisions: probe, profiles, config codec
+# Решения W4: зонд, профили, кодек конфигурации
 
-Stream W4, 2026-10-19. Owns `:core:probe` and `:core:spec`. Built against section 5 as frozen at
-R0; the one frozen change is RFC-W4-1 (`docs/rfcs/W4.md`), accepted and applied at integration.
+Стрим W4, 19 октября 2026 г. Владеет `:core:probe` и `:core:spec`. Построено на основе раздела 5, замороженного на R0; единственное замороженное изменение — RFC-W4-1 (`docs/rfcs/W4.md`), принятое и примененное при интеграции.
 
-## Launcher config codec (`LauncherConfigCodec`, F8)
+## Кодек конфигурации лаунчера (`LauncherConfigCodec`, F8)
 
-- D-W4-1 Semantics follow upstream `Config.java` at main `1bbf0c9` (key set of the pinned
-  `7205769` plus `input_action` and `module_cards`). RFC-W4-1 made those two keys fields of
-  `LauncherConfigDoc` and `EffectiveConfig` (built-in values `""` and `true`), decoded and
-  encoded at their `Config.java` position like every other key. The launcher built from the pin
-  ignores them.
-- D-W4-2 The launcher parses with Android's org.json, which is lenient (comments, single quotes,
-  unquoted names, `=` and `=>`, `;`, hex and octal, last duplicate wins, trailing text ignored, a
-  second BOM eaten by the tokener). `AndroidJsonReader` is a line-by-line port of AOSP
-  `JSONTokener` (pie-release, identical in main bar annotations) plus `JSONObject.put`'s
-  NaN/infinity check, so the phone reads a hand-edited file exactly as the TV does. It refuses
-  nesting deeper than 512 (the TV would recurse); that is the only place the codec is stricter.
-- D-W4-3 `decode` answers "what will the TV show": `Rejected` exactly when the launcher ignores
-  the whole file (over 64 KB, unreadable, top level not an object) or would crash; otherwise `Ok`
-  with every key the launcher ignores left null and a warning. Upstream finding: an empty or
-  blank `background_color` makes `Color.parseColor` throw `StringIndexOutOfBoundsException`,
-  which `Config.color` does not catch, so Home crashes in `onCreate`. The codec reports it as
-  `Rejected("... would crash ...")` and `encode` refuses it. Worth sending upstream with the
-  overlay disclosure (D15).
-- D-W4-4 `dock_apps` and `hidden_apps` entries that are not package names are dropped with a
-  warning (the doc type is `List<PackageName>`); they can never match an app on the TV, so the
-  visible result is the same. The differential test filters upstream's lists the same way.
-- D-W4-5 `effective` re-applies `Config.java`'s ranges and colour parsing, so a doc built in code
-  previews as the TV will show it. `EffectiveConfig.wallpaper` means "shows wallpaper.jpg when
-  that file is there" (`builtInDefaults.wallpaper = true`).
-- D-W4-6 `encode`: `Config.java` key order, two-space indent, lists on one line, UTF-8 without BOM,
-  final newline; control characters and lone surrogates escaped; refuses out-of-range numbers,
-  untrimmed strings, colours the launcher cannot read, a modelled key inside `unknown`, a carried
-  value that is not plain JSON (for example `JsonUnquotedLiteral`) and anything over 64 KB.
-- D-W4-7 Differential test: instead of Robolectric (the spec's wording), the real upstream
-  `Config.java` is compiled unchanged on the JVM in `:core:spec`'s tests against the vendored AOSP
-  org.json sources (Apache-2.0, the same classes Robolectric ships), AOSP `Color.parseColor`
-  copied verbatim, and three-method stubs for `Context`, `Resources` and `Log`. Both upstream
-  versions run: the latest main (vendored at `core/spec/src/test/java/com/gathin/tvhome/Config.java`,
-  MIT) and the pinned one (copied from the submodule at build time into
-  `com.gathin.tvhome.pinned`). Resource defaults come from each version's `config.xml`.
-  Coverage: the three theme fixtures plus 19 hand cases, 10,000 generated files against the
-  latest main, 3,000 against the pin, 2,000 encoded docs (round trip plus upstream read), and
-  10,000 files through both org.json and our port value for value.
+- Семантика D-W4-1 следует за восходящим `Config.java` в главном `1bbf0c9` (набор ключей из закрепленных `7205769` плюс `input_action` и `module_cards`). В RFC-W4-1 эти два поля ключей `LauncherConfigDoc` и `EffectiveConfig` (встроенные значения `""` и `true`) были декодированы и закодированы в позиции `Config.java`, как и любой другой ключ. Лаунчер, построенный из булавки, их игнорирует.
+- D-W4-2 Программа запуска анализирует org.json Android, что является снисходительным (комментарии, одинарные кавычки, имена без кавычек, `=` и `=>`, `;`, шестнадцатеричные и восьмеричные, выигрывает последний дубликат, конечный текст игнорируется, вторая спецификация съедается токеном). `AndroidJsonReader` — это построчный порт AOSP `JSONTokener` (раздельный выпуск, идентичный в аннотациях на основной панели) плюс проверка NaN/бесконечности `JSONObject.put`, поэтому телефон считывает отредактированный вручную файл точно так же, как это делает телевизор. Он отказывается от вложенности глубже 512 (телевидение будет рекурсивно); это единственное место, где кодек более строгий.
+- D-W4-3 `decode` отвечает «что будет по телевизору»: `Rejected` именно тогда, когда лаунчер игнорирует весь файл (более 64 КБ, нечитаемый, верхний уровень не является объектом) или произойдет сбой; в противном случае `Ok` для каждой клавиши программа запуска игнорирует левый нуль и предупреждение. Обнаружение в восходящем направлении: пустой или пустой `background_color` заставляет `Color.parseColor` выбрасывать `StringIndexOutOfBoundsException`, который `Config.color` не ловится, поэтому Home аварийно завершает работу в `onCreate`. Кодек сообщает об этом как `Rejected("... would crash ...")`, а `encode` отказывается. Стоит отправить вверх по течению с раскрытием наложения (D15).
+- D-W4-4 записи `dock_apps` и `hidden_apps`, которые не являются именами пакетов, удаляются с предупреждением (тип документа — `List<PackageName>`); они никогда не смогут сравниться с приложением на телевизоре, поэтому видимый результат тот же. Дифференциальный тест фильтрует списки восходящих каналов таким же образом.
+- D-W4-5 `effective` повторно применяет диапазоны `Config.java` и анализ цвета, поэтому документ встроен в предварительный просмотр кода так, как его покажет телевизор. `EffectiveConfig.wallpaper` означает «показывает Wallpaper.jpg, когда этот файл есть» (`builtInDefaults.wallpaper = true`).
+- D-W4-6 `encode`: порядок ключей `Config.java`, отступ в два пробела, списки в одну строку, UTF-8 без спецификации, последняя новая строка; управляющие персонажи и одинокие суррогаты сбежали; отклоняет числа, выходящие за пределы диапазона, необрезанные строки, цвета, которые программа запуска не может прочитать, смоделированный ключ внутри `unknown`, переносимое значение, которое не является простым JSON (например, `JsonUnquotedLiteral`) и все, что превышает 64 КБ.
+- D-W4-7 Дифференциальный тест: вместо Robolectric (формулировка спецификации) реальный восходящий `Config.java` компилируется без изменений на JVM в `:core:spec` тестах против поставляемых источников AOSP org.json (Apache-2.0, те же классы кораблей Robolectric), AOSP `Color.parseColor` копируются дословно и заглушки с тремя методами для `Context`, `Resources` и `Log`. Запускаются обе исходные версии: последняя основная (поставляется в `core/spec/src/test/java/com/gathin/tvhome/Config.java`, MIT) и закрепленная (скопированная из подмодуля во время сборки в `com.gathin.tvhome.pinned`). Значения ресурсов по умолчанию взяты из `config.xml` каждой версии. Охват: три фикса темы плюс 19 ручных кейсов, 10 000 сгенерированных файлов по последней основной, 3 000 по PIN-коду, 2 000 закодированных документов (туда и обратно плюс чтение восходящего потока) и 10 000 файлов как через org.json, так и через наш порт.
 
-## Profiles (`:core:spec`, D26, D28)
+## Профили (`:core:spec`, D26, D28)
 
-D26 (0.3.5 amendment): brands with fewer than three profiles now get a careful set (D-W4-15)
-instead of no set; their home screen decision stays that of an unknown TV.
+D26 (поправка 0.3.5): бренды с менее чем тремя профилями теперь получают тщательный набор (D-W4-15) вместо отсутствия набора; их решение на главном экране остается выбором неизвестного телевизора.
 
-- D-W4-8 `debloat.txt` grammar: a group is a run of package lines; its title is the first line of
-  the comment block directly above (decoration stripped); an indented comment under a package
-  continues its note; commented-out packages are the owner's keeps and are not in the profile.
-- D-W4-9 Header facts and group categories are curated data, `profile-meta.json` (written by a
-  Sonnet pass over all 26 headers, reviewed here): match strings, platform, stock launcher,
-  Live TV app, setupwraith, quirks, never-disable list, tested info, and a category plus "owner's
-  choice" flag for every group title, with per-package overrides for mixed groups. The parser
-  falls back to header keywords for a folder without an entry (the four examples main added
-  after the pin parse that way in a test). The converter fails the build when a title has no
-  entry, so upstream drift is caught on the next pin bump.
-- D-W4-10 Plan groups use one fixed set of categories (ads, tracking, preloads, brand extras,
-  shop and demo, other; then streaming, voice, casting, screensaver, accessibility, software
-  updates as `ask`; `home` as `keep`). A firmware updater is always "Software updates" (`ask`, D22)
-  wherever upstream filed it. Owner's-choice groups of a disable category become `<id>-optional`
-  `ask` groups. Stock launchers and setupwraith never sit in a group: they go to
-  `stockLaunchers` and `setupWraith` (plus the quirk) for the takeover section.
-- D-W4-11 Never-disable is the union of the curated list and the header's own "Keep" lines; a
-  package that is also in a disable group is kept protected and listed in the feedback report.
-- D-W4-12 Stock launcher components: `tvlauncher/.MainActivity` is verified on the reference
-  TV; `launcherx/.home.HomeActivity`, `leanbacklauncher/.MainActivity` and the Fire TV
-  `.ui.HomeActivity_vNext` follow the platform builds. W3 should accept a claimant whose package
-  is on the allowlist even if the class differs.
-- D-W4-13 Build-time conversion: `:core:spec:convertProfiles` (a `JavaExec` of this module's own
-  `ProfileConverter`) writes `profiles.json` (schema 1, profiles plus sure sets) into generated
-  resources; `bundleThemes` copies the three upstream themes. Runtime reads only those resources.
-- D-W4-14 Exact match: model or device (case-insensitive), then the profile's brand (or the
-  manufacturer), SDK range and fingerprint prefix when set. SDK bounds are the header's Android
-  version on both ends, so a TV updated past its profile's firmware gets the brand sure set, not
-  an untested exact profile.
-- D-W4-15 Sure set (D26): packages in a default-disable group in at least three profiles of the
-  brand and in no profile's never-disable list; each placed in the group most of those profiles
-  use. Brands that qualify at the pin: TCL and Xiaomi.
-  0.3.5 (D26 amendment, owner decision): a brand with one or two profiles gets a careful set by a
-  stricter rule (off in every one of its lists in an ads, tracking or preloads group, off in at
-  least ten lists of any brand and asked in none, no protected role, and one of six reviewed
-  Google and Android services), with the generic stock launchers only; `SureSetGenerator` documents it.
-- D-W4-16 Dock ranking (D27): fixed regional tables (IN, US, GB, CA, AU, then a global list).
-  When the TV has inputs and its Live TV app is installed, Live TV keeps the fourth slot; that
-  gives section 4's "Netflix, YouTube, Prime Video, Live TV" on the reference TV, where the
-  literal UX 2 order would have put Hotstar fourth.
-- D-W4-17 Facts table: `facts.tsv` (package, name, description, category) covers every package in
-  every pinned example (360), every keep, launcher and Live TV package, and the dock table apps.
-- D-W4-18 Themes: ids `default`, `aurora`, `six-columns`; a wallpaper is a `BlobRef` with path
-  `bundled:tv/cleanyour/core/spec/themes/aurora/wallpaper.jpg`, readable with
-  `BundledThemeSource.bytes(blob)` (hash checked). The Default theme carries upstream's default
-  dock and hidden lists; the planner should overlay the user's dock on whichever theme applies.
+- D-W4-8 `debloat.txt` грамматика: группа — это набор строк пакета; его заголовок — это первая строка блока комментариев непосредственно над ним (декорации удалены); комментарий с отступом под пакетом продолжает свое примечание; Закомментированные пакеты принадлежат владельцу и не отображаются в профиле.
+- D-W4-9 Факты заголовка и категории групп представляют собой тщательно подобранные данные, `profile-meta.json` (записанные с помощью Sonnet, проходящего через все 26 заголовков, рассмотренные здесь): строки соответствия, платформа, стандартная программа запуска, приложение Live TV, setupwraith, причуды, никогда не отключаемый список, проверенная информация и категория плюс флаг «выбор владельца» для каждого заголовка группы с переопределениями для каждого пакета для смешанных групп. Синтаксический анализатор возвращается к ключевым словам заголовка для папки без записи (четыре основных примера добавлены после анализа булавки таким образом в тесте). Преобразователь завершает сборку неудачно, если в заголовке нет записи, поэтому смещение восходящего потока улавливается при следующем ударе булавки.
+- В группах планов D-W4-10 используется один фиксированный набор категорий (реклама, отслеживание, предварительная загрузка, дополнительные материалы бренда, магазин и демонстрация, другое; затем потоковая передача, голос, кастинг, заставка, специальные возможности, обновления программного обеспечения как `ask`; `home` как `keep`). Средство обновления прошивки всегда называется «Обновления программного обеспечения» (`ask`, D22), где бы оно ни было размещено вышестоящим разработчиком. Группы инвалидной категории по выбору владельца становятся группами `<id>-optional` `ask`. Стандартные лаунчеры и setupwraith никогда не сидят в группе: они идут в `stockLaunchers` и `setupWraith` (плюс причуду) для раздела поглощения.
+- D-W4-11 Никогда не отключать — это объединение курируемого списка и собственных строк «Сохранить» заголовка; пакет, который также находится в группе отключения, остается защищенным и указывается в отчете об отзывах.
+- D-W4-12 Стандартные компоненты лаунчера: `tvlauncher/.MainActivity` проверено на эталонном телевизоре; `launcherx/.home.HomeActivity`, `leanbacklauncher/.MainActivity` и Fire TV `.ui.HomeActivity_vNext` соответствуют сборкам платформы. W3 должна принять заявителя, пакет которого находится в разрешенном списке, даже если класс отличается.
+- D-W4-13 Преобразование во время сборки: `:core:spec:convertProfiles` (`JavaExec` собственного `ProfileConverter` этого модуля) записывает `profiles.json` (схема 1, профили плюс определенные наборы) в сгенерированные ресурсы; `bundleThemes` копирует три вышестоящие темы. Среда выполнения читает только эти ресурсы.
+- D-W4-14 Точное соответствие: модель или устройство (без учета регистра), затем марка профиля (или производитель), диапазон SDK и префикс отпечатка пальца, если он установлен. Границы SDK — это версия Android заголовка на обоих концах, поэтому телевизор, обновленный после прошивки его профиля, получает набор проверенной марки, а не непроверенный точный профиль.
+- D-W4-15 Sure set (D26): пакеты в группе отключенных по умолчанию как минимум в трех профилях бренда и в списке никогда не отключаемых профилей; каждый помещен в группу, которую использует большинство этих профилей. Бренды, соответствующие критериям: TCL и Xiaomi. 0.3.5 (поправка D26, решение владельца): бренд с одним или двумя профилями получает тщательную настройку по более строгим правилам (выключен в каждом из своих списков в группе рекламы, отслеживания или предварительной загрузки, отключен как минимум в десяти списках любого бренда и не задан ни в одной, ни в какой защищенной роли и в одной из шести проверенных служб Google и Android), только с обычными стандартными программами запуска; `SureSetGenerator` документирует это.
+- D-W4-16 Рейтинг Dock (D27): фиксированные региональные таблицы (IN, US, GB, CA, AU, затем глобальный список). Если у телевизора есть входы и установлено приложение Live TV, Live TV сохраняет четвертый слот; это дает раздел 4 «Netflix, YouTube, Prime Video, Live TV» на эталонном телевидении, где буквальный порядок UX 2 поставил бы Hotstar на четвертое место.
+- D-W4-17 Таблица фактов: `facts.tsv` (пакет, имя, описание, категория) охватывает каждый пакет в каждом закрепленном примере (360), каждый пакет Keep, Launcher и Live TV, а также приложения таблицы закрепления.
+- D-W4-18 Темы: идентификаторы `default`, `aurora`, `six-columns`; обои — это `BlobRef` с путем `bundled:tv/cleanyour/core/spec/themes/aurora/wallpaper.jpg`, читаемые с помощью `BundledThemeSource.bytes(blob)` (хэш проверен). Тема «По умолчанию» содержит док ​​по умолчанию и скрытые списки исходной версии; планировщик должен накладывать пользовательский док на любую применимую тему.
 
-## Probe (`:core:probe`, D40, F3)
+## Зонд (`:core:probe`, D40, F3)
 
-- D-W4-19 A full snapshot is seven shell calls and one sync pull: `FACTS` (getprop, meminfo, the
-  GMS path), `pm list packages -f`, `pm list packages -d`, the grep of `dumpsys package packages`
-  (flags, version, user 0 state), `HOME` (query-activities then resolve-activity), `INPUTS`
-  (`dumpsys tv_input` then `dumpsys hdmi_control`), `SETTINGS` (secure then global), then a pull of
-  the overlay `config.json`. `pm` lists stay one per call (upstream saw chained `pm` stop early);
-  if the HOME script loses its second half the prober asks for the resolution alone. Scripts are
-  constants with marker lines, pinned by `golden-scripts.txt`.
-- D-W4-20 Lines with an argument (`sha256sum`, the installed APK hash, `pgrep`) take only a typed
-  value whose grammar admits no quote and single-quote it. `installedSha256` resolves the APK path
-  on the TV, so TV output is never quoted back into a command. `watchdogAlive` uses
-  `pgrep -f '[c]leanyourtv-rollback-T'` so the shell running it does not match itself, and falls
-  back to `ps -A -o ARGS` where toybox has no pgrep.
-- D-W4-21 `PackageState`: enabled from `pm list packages -d` (the ground truth) refined by user
-  0's `enabled=` code (3 is `DISABLED_USER`, 2 and 4 `DISABLED`, 1 `ENABLED`, 0 `DEFAULT`);
-  `system` and `persistent` from `pkgFlags`, path as a fallback; `tvInput` from the TIF inputs;
-  `signer` stays null (Android 9's dumpsys prints only a 32-bit signature hash; W5's inspector
-  owns digests); `label` null (friendly names come from the facts table); `installedByUs` false
-  (the phone's records know that, not the TV).
-- D-W4-22 The framework package `android` is reported like any other package since RFC-W1-2's
-  ruling admitted the literal in `PackageName` (107 packages on the reference TV). The prober still
-  builds names with a guarded constructor, so a name the grammar refuses is skipped.
-- D-W4-23 `installRefusal` is the one probe call that writes: mkdir, push the no-op APK, `pm
-  install -r`, `pm uninstall` on success, `rm` always. The bundled no-op APK (W5) must have the
-  package name `tv.cleanyour.noop`. `INSUFFICIENT_STORAGE` raises `Device.NotEnoughSpace`; any
-  other failure counts as refusal.
-- D-W4-24 Fixtures: W1's capture for what it recorded; the dumps it did not record are
-  synthesized in the Android 9 shapes, consistent with that capture, plus Android 12 to 14 shapes
-  (`core/probe/src/test/resources/probe/README.md`). They should be replaced by real captures at
-  the first device session.
+- D-W4-19 Полный снимок — это семь вызовов оболочки и одна синхронизация: `FACTS` (getprop, meminfo, путь GMS), `pm list packages -f`, `pm list packages -d`, grep `dumpsys package packages` (флаги, версия, состояние пользователя 0), `HOME` (запрос-действия, затем разрешение-активность), `INPUTS` (`dumpsys tv_input`, затем `dumpsys hdmi_control`), `SETTINGS` (безопасный, затем глобальный), затем нажатие наложения `config.json`. `pm` списки остаются по одному на вызов (вышестоящая пила прикована цепью `pm` останавливается раньше); если сценарий HOME теряет свою вторую половину, зонд запрашивает только разрешение. Сценарии представляют собой константы с линиями-маркерами, закрепленными `golden-scripts.txt`.
+- D-W4-20 Строки с аргументом (`sha256sum`, установленный хэш APK, `pgrep`) принимают только типизированное значение, грамматика которого не допускает кавычек, и заключают его в одинарные кавычки. `installedSha256` разрешает путь APK на телевизоре, поэтому вывод ТВ никогда не цитируется обратно в команду. `watchdogAlive` использует `pgrep -f '[c]leanyourtv-rollback-T'`, поэтому выполняющая его оболочка не соответствует сама себе и возвращается к `ps -A -o ARGS`, где toybox не имеет pgrep.
+- D-W4-21 `PackageState`: включено из `pm list packages -d` (основная истина), уточнено кодом `enabled=` пользователя 0 (3 — это `DISABLED_USER`, 2 и 4 `DISABLED`, 1 `ENABLED`, 0 `DEFAULT`); `system` и `persistent` из `pkgFlags`, путь как запасной вариант; `tvInput` со входов TIF; `signer` остается нулевым (dumpsys Android 9 печатает только 32-битный хэш подписи; инспектор W5 владеет дайджестами); `label` null (понятные имена берутся из таблицы фактов); `installedByUs` ложь (это знают записи телефона, а не телевизора).
+- D-W4-22 О пакете инфраструктуры `android` сообщается как о любом другом пакете, поскольку постановление RFC-W1-2 допустило литерал в `PackageName` (107 пакетов на эталонном ТВ). Пробник по-прежнему создает имена с помощью защищенного конструктора, поэтому имя, которое грамматика отвергает, пропускается.
+- D-W4-23 `installRefusal` — это один пробный вызов, который пишет: mkdir, нажмите неактивные APK, `pm install -r`, `pm uninstall` в случае успеха, `rm` всегда. Входящий в комплект неактивный пакет APK (W5) должен иметь имя пакета `tv.cleanyour.noop`. `INSUFFICIENT_STORAGE` поднимает `Device.NotEnoughSpace`; любая другая неудача считается отказом.
+- D-W4-24 Фиксаторы: захват W1 того, что он записал; дампы, которые он не записывал, синтезируются в формах Android 9, соответствующих этому захвату, плюс формы от Android от 12 до 14 (`core/probe/src/test/resources/probe/README.md`). Их следует заменить реальными захватами при первом сеансе работы с устройством.
 
-## Data feedback
+## Обратная связь по данным
 
-`core/spec/upstream-feedback/protected-in-disable-groups.txt` lists packages upstream examples put
-in a default-disable group that the app protects by name (PLAN 6.5, SECURITY 8.5) or that the same
-profile's header says to keep. `ProtectedReportTest` regenerates it and fails when it drifts.
+`core/spec/upstream-feedback/protected-in-disable-groups.txt` перечисляет примеры исходящих пакетов, помещенных в группу с отключением по умолчанию, которую приложение защищает по имени (PLAN 6.5, SECURITY 8.5) или которую следует сохранить в заголовке того же профиля. `ProtectedReportTest` регенерирует его и выходит из строя при дрейфе.

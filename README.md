@@ -1,160 +1,116 @@
 <p align="center">
-  <img src="docs/images/banner-3-steps.png" width="800" alt="Community app for Clean Your TV. Clean your TV from your phone. No laptop. No coding agent. Open the app on your Android phone, tap Start, and the ads and bloat are gone in about five minutes. Three steps: connect, analyse, clean.">
+<img src="docs/images/banner-3-steps.png" width="800" alt="Приложение сообщества для Clean Your TV. Очистите телевизор с телефона. Без ноутбука, без ИИ-агента для программирования. Откройте приложение на Android-телефоне, нажмите «Начать» — реклама и раздутое ПО исчезнут примерно за пять минут. Три шага: подключить, проанализировать, очистить.">
 </p>
 
 <p align="center">
-  <a href="https://github.com/udhaykumarbala/cleanyourtv-app/releases/latest"><img src="https://img.shields.io/github/v/release/udhaykumarbala/cleanyourtv-app?style=flat&color=E8A84C&labelColor=15181e&label=download%20APK" alt="Download the latest APK"></a>
-  <img src="https://img.shields.io/badge/TVs-173%20lists%20%C2%B7%2047%20brands-E8A84C?style=flat&labelColor=15181e" alt="173 TV lists from 47 brands">
-  <img src="https://img.shields.io/badge/phone-Android%209%2B-E8A84C?style=flat&labelColor=15181e" alt="Android 9 or newer">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-E8A84C?style=flat&labelColor=15181e" alt="MIT licence"></a>
+<a href="https://github.com/udhaykumarbala/cleanyourtv-app/releases/latest"><img src="https://img.shields.io/github/v/release/udhaykumarbala/cleanyourtv-app?style=flat&color=E8A84C&labelColor=15181e&label=download%20APK" alt="Скачать последний APK"></a>
+<img src="https://img.shields.io/badge/TVs-173%20lists%20%C2%B7%2047%20brands-E8A84C?style=flat&labelColor=15181e" alt="173 списка телевизоров от 47 брендов">
+<img src="https://img.shields.io/badge/phone-Android%209%2B-E8A84C?style=flat&labelColor=15181e" alt="Android 9 или новее">
+<a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-E8A84C?style=flat&labelColor=15181e" alt="Лицензия MIT"></a>
 </p>
 
-<h3 align="center">A community-built phone app for <a href="https://github.com/Gathin23/cleanyourtv">Clean Your TV</a>.<br>Anyone can clean up their TV: no laptop, no coding agent, no cables.</h3>
+<h3 align="center">Телефонное приложение, созданное сообществом для <a href="https://github.com/Gathin23/cleanyourtv">Clean Your TV</a>.<br>Любой может очистить свой телевизор: ни ноутбук, ни ИИ-агент для программирования, ни кабели.</h3>
 
 <p align="center">
-  <a href="https://github.com/udhaykumarbala/cleanyourtv-app/releases/latest"><b>Download</b></a> ·
-  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/udhaykumarbala/cleanyourtv-app"><b>Get it with Obtainium</b></a> ·
-  <a href="#how-it-works"><b>How it works</b></a> ·
-  <a href="#safe-by-design"><b>Is it safe?</b></a> ·
-  <a href="#supported-tvs"><b>Supported TVs</b></a>
-  <br><sub>Obtainium follows this app's GitHub releases and updates it by itself.</sub>
+<a href="https://github.com/udhaykumarbala/cleanyourtv-app/releases/latest"><b>Скачать</b></a> ·
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/udhaykumarbala/cleanyourtv-app"><b>Получите это с помощью Obtainium</b></a> ·
+<a href="#how-it-works"><b>Как это работает</b></a> ·
+<a href="#safe-by-design"><b>Это безопасно?</b></a> ·
+<a href="#supported-tvs"><b>Поддерживаемые телевизоры</b></a>
+<br><sub>Obtainium следит за выпусками GitHub этого приложения и обновляет его самостоятельно.</sub>
 </p>
 
 <p align="center">
-  <img src="docs/images/connect-analyse-clean-hd.gif" width="800" alt="Three steps, phone and TV side by side. 1 Connect: the app finds the TV and the TV asks to allow the phone. 2 Analyse: the phone reads the TV and shows 22 things to switch off while the TV is untouched. 3 Clean: the phone shows Making it clean while the TV shows a lantern scanning the old cards and drawing them into a soft black hole, and the TV ends on its new home screen.">
+<img src="docs/images/connect-analyse-clean-hd.gif" width="800" alt="Три шага: телефон и телевизор рядом. 1 Подключение: приложение находит телевизор, и телевизор запрашивает разрешение для телефона. 2 Анализ: телефон читает телевизор и показывает 22 пункта для отключения, ничего не меняя. 3 Очистка: на телефоне — «Очистить», на телевизоре фонарь сканирует старые карточки и втягивает их в мягкую чёрную дыру, после чего появляется новый главный экран.">
 </p>
 
-## How it works
+<a id="how-it-works"></a>
 
-| 1. Connect | 2. Analyse | 3. Clean |
+## Как это работает
+
+| 1. Подключитесь | 2. Анализируйте | 3. Очистить |
 | :-: | :-: | :-: |
-| <img src="docs/images/phone-connect.png" width="220" alt="Look at the TV: the TV asks whether to trust this phone; tick Always allow, then choose OK"> | <img src="docs/images/phone-what-we-found.png" width="220" alt="We found 22 things to switch off, grouped into adverts, tracking, apps nobody asked for and brand extras, with everything it keeps listed below"> | <img src="docs/images/phone-done.png" width="220" alt="Your TV is ready: 23 things switched off, new home screen on, everything can be put back"> |
-| The app finds your TV on the Wi-Fi and shows you how to let the phone in with the remote. | It reads what is on the TV and shows the plan: what goes off and what stays. Nothing changes yet. | Tap "Make it clean". A restore point first, then the clutter goes and the new home screen comes on. |
+| <img src="docs/images/phone-connect.png" width="220" alt="Посмотрите на телевизор: телевизор спрашивает, доверять ли этому телефону; поставьте галочку «Всегда разрешать» и нажмите «ОК»"> | <img src="docs/images/phone-what-we-found.png" width="220" alt="Мы нашли 22 пункта для отключения: реклама, отслеживание, приложения без спроса и дополнения бренда; ниже перечислено всё, что остаётся."> | <img src="docs/images/phone-done.png" width="220" alt="Ваш телевизор готов: 23 пункта отключены, новый главный экран включён, всё можно вернуть обратно."> |
+| Приложение находит ваш телевизор на Wi-Fi и показывает, как подключить телефон с помощью пульта дистанционного управления. | Он читает то, что показывают по телевизору, и показывает план: что произойдет, а что останется. Пока ничего не меняется. | Нажмите «Очистить». Сначала создается точка восстановления, затем беспорядок исчезает и появляется новый главный экран. |
 
-**You need** an Android phone (Android 9 or newer, with a screen lock) on the same Wi-Fi as the TV.
-[Download the APK](https://github.com/udhaykumarbala/cleanyourtv-app/releases/latest) and open it to
-install. Connecting takes about a minute (you switch on network debugging with the remote; the app
-shows you how), and the whole clean-up about five minutes.
+**Вам нужен** телефон Android (Android 9 или новее, с блокировкой экрана) на том же Wi-Fi, что и телевизор. [Загрузите APK](https://github.com/udhaykumarbala/cleanyourtv-app/releases/latest) и откройте его для установки. Подключение занимает около минуты (включаешь отладку сети с пульта, приложение показывает как), а вся очистка около пяти минут.
 
-Come back any time to put an app back, check for leftovers after a TV update, change the dock or
-the look, or undo everything.
+Вернитесь в любой момент, чтобы вернуть приложение, проверить наличие остатков после обновления телевизора, изменить док ​​или внешний вид или отменить все действия.
 
-## What your TV gets
+## Что получает ваш телевизор
 
-Not every TV gets the new home screen yet. The app says which of these your TV gets before it
-changes anything, on the "What we found" screen, and why.
+Пока не каждый телевизор получил новый главный экран. Приложение сообщает, какой из них получит ваш телевизор, прежде чем что-либо изменить, на экране «Что мы нашли» и почему.
 
-| | Which TVs | What the app does |
+| | Какие телевизоры | Что делает приложение |
 | :- | :- | :- |
-| **New home screen and clean-up** | TVs where testers confirmed the switch holds after a restart: most Xiaomi and Redmi sets on Android 9 to 11 and the Xiaomi MiTV-MZTU1 and MiTV-MOEU1 on Android 14; OnePlus on Android 11, Sony on Android 8, Hisense on Android 9, Homatics, MECOOL and the Strong LEAP-S1 on Android 14, the Toshiba Smart TV (hamamatsucho) on Android 11, the MI MiProjM05 projector on Android 9 (with Google's Android TV home); and the TCL, Sony, Hisense, Philips and other models whose list says so | Switches off the clutter and puts the Clean Your TV home screen in charge, with a restore point first |
-| **Clean-up only, for now** | Most Google TV sets (their setup wizard holds the Wi-Fi, or the TV has no list yet), TVs the app has not met before, and Google's own Chromecast and TV Streamer (the switch would cost casting) | Switches off adverts, tracking and background apps. The TV keeps its own home screen, so it looks the same; the adverts drawn by that home screen stay with it |
-| **Not possible** | Fire TV, TCL's China builds, Android 7 and older | Clean-up only, and the app says so up front |
+| **Новый главный экран и очистка** | Телевизоры, в которых тестеры подтвердили, что переключатель удерживается после перезапуска: большинство Xiaomi и Redmi установлены на Android с 9 по 11, а Xiaomi MiTV-MZTU1 и MiTV-MOEU1 на Android 14; OnePlus на Android 11, Sony на Android 8, Hisense на Android 9, Homatics, MECOOL и Strong LEAP-S1 на Android 14, Toshiba Smart TV (хамамацучо) на Android 11, проектор MI MiProjM05 на Android9 (с домом Google Android TV); и TCL, Sony, Hisense, Philips и другие модели, в списке которых так указано. | Отключает беспорядок и назначает главный экран Clean Your TV главным с первой точкой восстановления. |
+| **Пока только очистка** | Большинство телевизоров Google TV (их мастер настройки содержит Wi-Fi, или у телевизора еще нет списка), телевизоры, с которыми приложение раньше не встречалось, а также собственные Chromecast и TV Streamer Google (переключение будет стоить кастинга) | Отключает рекламу, отслеживание и фоновые приложения. У телевизора есть собственный главный экран, поэтому он выглядит так же; реклама, отображаемая на главном экране, остается на нем. |
+| **Невозможно** | Fire TV, сборки TCL в Китае, Android 7 и старше | Только очистка, и приложение говорит об этом заранее |
 
-The [TV list](https://udhaykumarbala.github.io/cleanyourtv-app/tvs/) says what each model gets today,
-which ones are in the test build, and which are coming soon. A TV with no list of its own moves up
-when its owners send its report from the app ("Help add this TV").
+В [списке ТВ](https://udhaykumarbala.github.io/cleanyourtv-app/tvs/) указано, что получит каждая модель сегодня, какие из них находятся в тестовой сборке, а какие появятся в ближайшее время. Телевизор, у которого нет собственного списка, поднимается вверх, когда его владельцы отправляют отчет из приложения («Помогите добавить этот телевизор»).
 
-## Two ways to clean your TV
+## Два способа очистить телевизор
 
-[Clean Your TV](https://github.com/Gathin23/cleanyourtv) gives any Android TV a calm, ad-free home
-screen and switches off the bloat, using lists tested by its community. On its own it needs a
-computer: you run its scripts, or hand its prompt to a coding agent. This app does the whole job
-from your phone.
+[Clean Your TV](https://github.com/Gathin23/cleanyourtv) дает любому Android TV спокойный главный экран без рекламы и отключает раздутое ПО, используя списки, проверенные его сообществом. Само по себе ему нужен компьютер: вы запускаете его сценарии или передаете приглашение ИИ-агенту для программирования. Это приложение делает всю работу с вашего телефона.
 
-| | Clean Your TV repo | **Clean Your TV app** (this repo) |
+| | Clean Your TV репо | **Clean Your TV приложение** (этот репозиторий) |
 | :- | :- | :- |
-| **You need** | A computer with ADB, or a coding agent such as Claude Code | **Just an Android phone** on the same Wi-Fi as the TV |
-| **You do** | Run the scripts, or give the prompt to the agent | **Tap Start, check the plan, tap "Make it clean"** |
-| **Made for** | Tinkerers, themes and new TV lists | **Everyone**: you, your parents, your friends |
+| **Вам нужно** | Компьютер с ADB или ИИ-агент для программирования, например Claude Code. | **Просто телефон Android** на том же Wi-Fi, что и телевизор. |
+| **Да** | Запустите сценарии или отправьте запрос агенту | **Нажмите «Начать», проверьте план, нажмите «Очистить»** |
+| **Сделано для** | Энтузиасты, темы и новые списки телевизоров | **Все**: вы, ваши родители, ваши друзья. |
 
-Both give you the same Clean Your TV home screen and the same community TV lists, switch apps off
-without uninstalling them, and keep a way back for every change.
+Оба предоставляют одинаковый главный экран Clean Your TV и одинаковые списки телевизоров сообщества, отключают приложения, не удаляя их, и сохраняют путь назад для каждого изменения.
 
-## Safe by design
+<a id="safe-by-design"></a>
 
-- **You see every step.** Nothing runs until you have seen the plan, and Customise shows every
-  command the app would send, in order.
-- **Nothing is deleted.** Apps are switched off for the main user, so each one can come back. Wi-Fi,
-  the Play Store, the remote, the TV's inputs and the parts Android needs are protected and never
-  touched; accessibility, casting, voice and updates go off only if you choose.
-- **Undo anything.** Put back one app or everything from the restore point. "Save a copy" exports
-  plain restore scripts that work from any computer with adb, even without this app.
-- **A watchdog on the TV.** If the phone does not confirm the new home screen within 150 seconds
-  (the Wi-Fi drops, the phone dies), the TV puts its own home screen back by itself.
-- **Careful where it counts.** On TVs where switching the home screen is known to cause trouble,
-  the app does the clean-up only and tells you why.
-- **Private.** No accounts, no analytics, no ads. The app talks to your TV and, only when you ask,
-  to GitHub for updates. Network debugging is switched off again at the end unless you keep it on.
+## Безопасный дизайн
 
-## Supported TVs
+- **Вы видите каждый шаг.** Ничто не запускается, пока вы не ознакомитесь с планом, а настройка показывает все команды, которые отправляет приложение, по порядку.
+- **Ничего не удаляется.** Приложения для основного пользователя отключены, поэтому каждое из них может вернуться. Wi-Fi, Play Store, пульт дистанционного управления, входы телевизора и детали Android защищены и никогда не трогаются; доступность, кастинг, голос и обновления отключаются только по вашему выбору.
+- **Отмените все действия.** Верните одно приложение или все обратно из точки восстановления. «Сохранить копию» экспортирует простые сценарии восстановления, которые работают на любом компьютере с adb, даже без этого приложения.
+- **Сторожевой таймер на телевизоре.** Если телефон не подтверждает новый главный экран в течение 150 секунд (Wi-Fi падает, телефон выключается), телевизор сам возвращает свой главный экран.
+- **Осторожно там, где это важно.** На телевизорах, где переключение главного экрана вызывает проблемы, приложение выполняет только очистку и сообщает, почему.
+- **Конфиденциально.** Никаких аккаунтов, никакой аналитики и рекламы. Приложение связывается с вашим телевизором и, только когда вы спросите, отправляет на GitHub обновления. В конце сетевая отладка снова отключается, если вы не оставите ее включенной.
 
-**173 TV lists from 47 brands**, from the Clean Your TV community lists: TCL, Sony, Xiaomi,
-Hisense, Philips, Amazon Fire TV, Panasonic, XGIMI, BenQ, NVIDIA Shield, onn, Google and many more,
-on Android TV, Google TV and Fire OS. A model nobody has listed yet still gets a careful clean-up
-based on its brand.
+<a id="supported-tvs"></a>
+
+## Поддерживаемые телевизоры
+
+**173 списка телевизоров от 47 брендов** из списков сообщества Clean Your TV: TCL, Sony, Xiaomi, Hisense, Philips, Amazon Fire TV, Panasonic, XGIMI, BenQ, NVIDIA Shield, onn, Google и многие другие Android TV, Google TV и Fire OS. Модель, которую еще никто не перечислил, все еще проходит тщательную очистку в зависимости от ее бренда.
 
 <details>
-<summary>The details</summary>
+<summary>Подробности</summary>
 
-- **Profiles:** TCL (26 lists), Sony (22), Xiaomi (29), Hisense, Philips, Amazon Fire TV,
-  Panasonic, XGIMI, BenQ, NVIDIA Shield, Skyworth, Haier, CHiQ, onn, Google, Vestel-made sets (JVC,
-  Toshiba, Cecotec), the Freebox Player and more, on Android TV, Google TV, Fire OS and TCL's China
-  builds. Each profile names who tested it.
-- **Brand fallback:** for Amazon, Hisense, Panasonic, Philips, Sony, TCL, XGIMI and Xiaomi models
-  without a profile, the app switches off only what every profile of that brand agrees on, and says
-  it is being careful. More can be switched off by hand under Customise.
-- **Other Android TVs** get the clean-up the app is sure about, and keep their own home screen until
-  a list for them says the switch holds (see "What your TV gets" above and the
-  [TV list](https://udhaykumarbala.github.io/cleanyourtv-app/tvs/)).
-- **Clean-up only** (the TV keeps its own home screen, and the app says why): Fire TV, TCL's China
-  builds, Android 7, vendor home screens the app does not know, Chromecast with Google TV and the
-  Google TV Streamer (the switch would cost casting), the Kalley and PRISM+ sets whose setup wizard
-  returns at every boot, and TVs whose setup wizard has to stay on.
-- **Network debugging:** the TV needs ADB over the network (port 5555). On TVs that only offer
-  Wireless debugging with a pairing code, pair once from a computer; the app shows the three commands.
-</details>
+- **Профили:** TCL (26 списков), Sony (22), Xiaomi (29), Hisense, Philips, Amazon Fire TV, Panasonic, XGIMI, BenQ, NVIDIA Shield, Skyworth, Haier, CHiQ, onn, Google, наборы производства Vestel (JVC, Toshiba, Cecotec), Freebox Player и многое другое в сборках Android TV, Google TV, Fire OS и TCL в Китае. В каждом профиле указаны имена тех, кто его тестировал.
+- **Резервный вариант бренда:** для моделей Amazon, Hisense, Panasonic, Philips, Sony, TCL, XGIMI и Xiaomi без профиля приложение отключает только то, с чем согласен каждый профиль этого бренда, и сообщает, что соблюдает осторожность. Дополнительные функции можно отключить вручную в разделе «Настроить».
+- **Другие Android телевизоры** получают очистку, в которой уверено приложение, и сохраняют свой главный экран до тех пор, пока в списке для них не будет указано, что переключатель удерживается (см. «Что получает ваш телевизор» выше и [Список телевизоров](https://udhaykumarbala.github.io/cleanyourtv-app/tvs/)).
+- **Только очистка** (телевизор сохраняет собственный главный экран, и приложение сообщает, почему): Fire TV, TCL сборка Китая, Android 7, главные экраны поставщиков, о которых приложение не знает, Chromecast с Google TV и Google TV Streamer (переключение будет стоить кастинга), Kalley и PRISM+ устанавливают мастер настройки возвращается при каждой загрузке, а также телевизоры, мастер настройки которых должен оставаться включенным.
+- **Отладка сети:** телевизору требуется ADB по сети (порт 5555). На телевизорах, поддерживающих только беспроводную отладку с помощью кода сопряжения, выполните сопряжение один раз с компьютером; приложение показывает три команды. </details>
 
-**Your TV is not listed?** TV lists live in Clean Your TV, so they help everyone, with or without
-the app. Add yours there by following its
-[contributing guide](https://github.com/Gathin23/cleanyourtv/blob/main/CONTRIBUTING.md), and the app
-picks it up in its next release. See also [CONTRIBUTING.md](CONTRIBUTING.md#propose-a-tv-profile).
+**Вашего телевизора нет в списке?** Списки телевизоров хранятся в формате Clean Your TV, поэтому они полезны всем, независимо от того, есть ли приложение. Добавьте туда свои, следуя [руководству по участию](https://github.com/Gathin23/cleanyourtv/blob/main/CONTRIBUTING.md), и приложение подберет их в следующем выпуске. См. также [CONTRIBUTING.md](CONTRIBUTING.md#propose-a-tv-profile).
 
-## Built on Clean Your TV
+## Построен на Clean Your TV
 
-- The home screen is the [Clean Your TV launcher](https://github.com/Gathin23/cleanyourtv/tree/main/launcher)
-  by [Gathin](https://github.com/Gathin23). The app carries it inside, built from its source.
-- New TV lists and launcher versions from Clean Your TV reach the app in its updates. The app is a
-  community project; news about Clean Your TV itself comes from [@gathint](https://x.com/gathint).
-- The Clean Your TV name and the app's package IDs under `tv.cleanyour` (from `cleanyour.tv`) are
-  used with Gathin's permission.
-- Something wrong in the app itself? [Open an issue here](https://github.com/udhaykumarbala/cleanyourtv-app/issues).
-  Security issues: see [SECURITY.md](SECURITY.md).
+- Главный экран — это [Clean Your TV панель запуска](https://github.com/Gathin23/cleanyourtv/tree/main/launcher) от [Gathin](https://github.com/Gathin23). Приложение содержит его внутри, построенное на основе исходного кода.
+- Новые списки телевизоров и версии программы запуска из Clean Your TV попадают в приложение вместе с его обновлениями. Приложение является общественным проектом; новости о самом Clean Your TV приходят от [@gathint](https://x.com/gathint).
+- Имя Clean Your TV и идентификаторы пакетов приложения под `tv.cleanyour` (из `cleanyour.tv`) используются с разрешения Gathin.
+- Что-то не так в самом приложении? [Откройте вопрос здесь](https://github.com/udhaykumarbala/cleanyourtv-app/issues). Проблемы безопасности: см. [SECURITY.md](SECURITY.md).
 
 <details>
-<summary><b>Privacy in detail</b></summary>
+<summary><b>Конфиденциальность в деталях</b></summary>
 
-- No accounts, no analytics, no advertising, no crash reporting service.
-- On your home network the app talks only to the TV you pick (ADB on port 5555) and listens for
-  TVs announcing themselves (mDNS).
-- On the internet it talks only to GitHub, and only when you ask: "Check for updates" makes one
-  request for the latest release, and an optional add-on downloads from its GitHub release. The
-  launcher and the TV progress screen are inside the APK, so a normal setup makes no internet
-  request at all.
-- The key the TV trusts lives in the phone's Android Keystore and never leaves the phone. Restore
-  points stay on the phone unless you save a copy yourself.
-- "Report a problem" and "Help add this TV" show the whole report first, remove addresses, serial
-  numbers, keys and codes, and send nothing themselves: you share it or post it on GitHub.
-- Permissions: internet, network state, Wi-Fi multicast (to find the TV), a foreground service
-  while it works on the TV, notifications and the screen lock prompt. No location, storage, camera
-  or contacts.
-- The full policy: [PRIVACY.md](PRIVACY.md), published at [cleanyour.tv/app/android/privacy](https://cleanyour.tv/app/android/privacy).
-</details>
+- Никаких аккаунтов, никакой аналитики, никакой рекламы, никакой службы отчетов о сбоях.
+- В вашей домашней сети приложение взаимодействует только с выбранным вами телевизором (ADB на порту 5555) и прослушивает анонсы телевизоров (mDNS).
+- В Интернете он общается только с GitHub, и только когда вы спрашиваете: «Проверить наличие обновлений», он делает один запрос на последнюю версию и загружает дополнительное дополнение из своей версии GitHub. Панель запуска и экран прогресса телевизора находятся внутри APK, поэтому при обычной настройке вообще не требуется интернет-запрос.
+- Ключ, которому доверяет телевизор, хранится в хранилище ключей Android телефона и никогда не покидает телефон. Точки восстановления остаются на телефоне, если вы не сохраните копию самостоятельно.
+- «Сообщить о проблеме» и «Помогите добавить этот телевизор» сначала показывают весь отчет, удаляют адреса, серийные номера, ключи и коды и ничего не отправляют сами: вы делитесь им или публикуете его на GitHub.
+- Разрешения: Интернет, состояние сети, многоадресная рассылка Wi-Fi (для поиска телевизора), служба приоритета во время работы на телевизоре, уведомления и подсказка о блокировке экрана. Нет местоположения, хранилища, камеры или контактов.
+- Полная политика: [PRIVACY.md](PRIVACY.md), опубликована по адресу [cleanyour.tv/app/android/privacy](https://cleanyour.tv/app/android/privacy). </details>
 
 <details>
-<summary><b>Check the download</b></summary>
+<summary><b>Проверить загрузку</b></summary>
 
-Every release is signed by the same key, whose certificate SHA-256 is (also in
-[docs/release-signer.sha256](docs/release-signer.sha256)):
+Каждый релиз подписывается одним и тем же ключом, сертификат которого SHA-256 (также в [docs/release-signer.sha256](docs/release-signer.sha256)):
 
 ```
 eaf7af3867bb29ff4bb038854842c93f42ffe4198a087e611cb18f925201cd65
@@ -165,13 +121,10 @@ sha256sum cleanyourtv-0.2.0.apk                 # compare with the release notes
 apksigner verify --print-certs cleanyourtv-0.2.0.apk
 ```
 
-Android refuses an update signed by any other key, so after the first install every update is
-checked for you. The build is reproducible: for every release tag CI builds the unsigned APK from
-the public source, and `scripts/verify-release.sh` checks that the published APK is exactly that
-build plus a signature.
+Android отказывается от обновления, подписанного любым другим ключом, поэтому после первой установки у вас проверяется каждое обновление. Сборка воспроизводима: для каждого тега выпуска CI создает неподписанный APK из общедоступного источника, а `scripts/verify-release.sh` проверяет, что опубликованный APK представляет собой именно эту сборку плюс подпись.
 </details>
 
-## For developers
+## Для разработчиков
 
 ```bash
 git clone --recurse-submodules https://github.com/udhaykumarbala/cleanyourtv-app.git
@@ -179,23 +132,17 @@ cd cleanyourtv-app
 ./gradlew check assembleDebug        # JDK 21 and the Android SDK
 ```
 
-A Kotlin and Jetpack Compose app that speaks ADB to the TV itself, with no computer in between.
-[CONTRIBUTING.md](CONTRIBUTING.md) covers tests, screenshot goldens, the module rules and how
-releases are built and signed. How the app was designed and reviewed is in
-[docs/history](docs/history/README.md), and what changed in each version in [CHANGELOG.md](CHANGELOG.md).
+Приложение Kotlin и Jetpack Compose, которое говорит ADB с самим телевизором, без использования компьютера. [CONTRIBUTING.md](CONTRIBUTING.md) рассказывает о тестах, золотых скриншотах, правилах модуля, а также о том, как создаются и подписываются выпуски. Как приложение было разработано и проверено, описано в [docs/history](docs/history/README.md), а что изменилось в каждой версии — в [CHANGELOG.md](CHANGELOG.md).
 
-The app is developed with AI coding agents under human review: the maintainer set the design and
-reviewed and tested the app, and every change went through automated tests and review.
+Приложение разрабатывается с помощью ИИ-агентов для программирования под наблюдением человека: специалист по сопровождению задавал дизайн, проверял и тестировал приложение, а каждое изменение проходило через автоматические тесты и проверку.
 
-## Credits
+## Кредиты
 
-- [Clean Your TV](https://github.com/Gathin23/cleanyourtv) by [Gathin](https://github.com/Gathin23)
-  and its community contributors, whose launcher, clean-up lists and test reports this app is built on.
-- The ADB protocol code started from [dadb](https://github.com/mobile-dev-inc/dadb) by mobile.dev
-  (Apache 2.0, see [adb/wire/NOTICE](adb/wire/NOTICE)).
-- The [Outfit](https://github.com/Outfitio/Outfit-Fonts) typeface (SIL Open Font License 1.1).
-- The people who tested the app on their own TVs and told us how it went: [Testers](https://udhaykumarbala.github.io/cleanyourtv-app/testers/).
+- [Clean Your TV](https://github.com/Gathin23/cleanyourtv) от [Gathin](https://github.com/Gathin23) и участников сообщества, на чьей программе запуска, списках очистки и отчетах о тестировании создано это приложение.
+- Код протокола ADB начинается с [dadb](https://github.com/mobile-dev-inc/dadb) от mobile.dev (Apache 2.0, см. [adb/wire/NOTICE](adb/wire/NOTICE)).
+- Шрифт [Outfit](https://github.com/Outfitio/Outfit-Fonts) (SIL Open Font License 1.1).
+- Люди, которые тестировали приложение на своих телевизорах и рассказали нам, как все прошло: [Testers](https://udhaykumarbala.github.io/cleanyourtv-app/testers/).
 
-Full list: [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES). Licence: [MIT](LICENSE), like Clean Your TV.
+Полный список: [УВЕДОМЛЕНИЯ ТРЕТЬИХ ЛИЦ](THIRD-PARTY-NOTICES). Лицензия: [MIT](LICENSE), например Clean Your TV.
 
-If the app saved you an evening, you can [buy me a coffee](https://buymeacoffee.com/udhaykumarbala).
+Если приложение сэкономило вам вечер, вы можете [купить мне кофе](https://buymeacoffee.com/udhaykumarbala).

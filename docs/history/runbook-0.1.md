@@ -1,206 +1,188 @@
-# Clean Your TV 0.1: release and real-device runbook (internal)
+# Clean Your TV 0.1: выпуск и Runbook реального устройства (внутренний)
 
-Owner: W9. Source of truth for the checks: PRODUCT-SPEC section 7.3 (the numbers in brackets,
-like [7.3.9], point at its items). Every line is one tick. A line that cannot be ticked stops the
-release until it is fixed or the R6 reviewer accepts it in writing as a residual risk.
+Владелец: W9. Источник истины для проверок: раздел PRODUCT-SPEC 7.3 (цифры в скобках, например [7.3.9], указывают на его позиции). Каждая строка — это один тик. Строка, которую нельзя отметить галочкой, останавливает выпуск до тех пор, пока она не будет исправлена ​​или пока рецензент R6 не примет ее в письменной форме как остаточный риск.
 
-Who does what: the user drives the phone and the TV; the W9 operator (or an agent beside the user)
-reads the screens, runs the host commands and ticks. Nothing here is run against the user's TV or
-phone except in the session itself, with the user present.
+Кто чем занимается: пользователь управляет телефоном и телевизором; оператор W9 (или агент рядом с пользователем) читает экраны, выполняет команды хоста и ставит галочки. Ничто здесь не запускается на телевизоре или телефоне пользователя, за исключением самого сеанса, когда пользователь присутствует.
 
-Fill in before the session:
+Заполните перед сеансом:
 
-| Field | Value |
+| Поле | Значение |
 | :- | :- |
-| Date of the session | |
-| Phone model and Android version | __________ (not known yet) |
-| Phone has a screen lock (PIN, pattern, fingerprint) | yes / no |
-| TV | Mi TV 4A, model AXSO0, Android 9, 1 GB |
-| TV address on the LAN | from the router, not written into any file that leaves the maintainer's machine |
-| APK file and its SHA-256 | from `dist/internal/<tag>/RELEASE-NOTES.md` |
-| Signer certificate SHA-256 | from the same file |
-| Tag and commit | |
+| Дата сессии | |
+| Модель телефона и версия Android | __________ (пока не известно) |
+| В телефоне есть блокировка экрана (PIN, рисунок, отпечаток пальца) | да/нет |
+| ТВ | Mi TV 4A, модель AXSO0, Android 9, 1 ГБ |
+| Адрес ТВ в локальной сети | с маршрутизатора, не записывается ни в один файл, покидающий машину сопровождающего |
+| файл APK и его SHA-256 | от `dist/internal/<tag>/RELEASE-NOTES.md` |
+| Сертификат подписывающего лица SHA-256 | из того же файла |
+| Отметьте и зафиксируйте | |
 
-## A. Before the session (build and provenance) [7.3.1 to 7.3.5]
+## А. Перед сеансом (сборка и происхождение) [с 7.3.1 по 7.3.5]
 
-- [ ] The tag exists on a commit of `main`; `pr.yml` is green on it [7.3.1].
-- [ ] The nightly matrix is green on that commit: TV e2e API 28 and 34 with no PENDING scenario left, phone instrumented API 28 and 35 [7.3.1].
-- [ ] `checkModuleGraph` green in that run [7.3.1].
-- [ ] Dependency verification on: `gradle/verification-metadata.xml` is in the tree and the build used it (a build with a tampered cached jar fails, SECURITY 6.4 item 8; done once per release, see section E) [7.3.1].
-- [ ] No prerelease artifact: `python3 scripts/dependency-report.py` lists only stable pins and `gradle/libs.versions.toml` has no alpha, beta or rc version [7.3.1].
-- [ ] `scripts/build-internal-apk.sh <tag>` finished with exit 0 on forge [7.3.2].
-- [ ] Its output says `identical: yes` (two clean container builds, byte identical) [7.3.2].
-- [ ] Its output says `apksigcopier compare: match` [7.3.2].
-- [ ] The SHA-256 it printed is copied into `RELEASE-NOTES.md` (the script writes it) and into the field above [7.3.2].
-- [ ] `apksigner-verify.txt`: v2 true, v3 true, v1 false, one signer, the certificate SHA-256 is the app release key's [7.3.3].
-- [ ] `check-apk.txt` ends with every check passed: package `tv.cleanyour.app`, `minSdkVersion 28`, `targetSdkVersion 36`, not debuggable, exactly the D16 permissions, one exported component, `allowBackup` false, no cleartext, a network security config [7.3.3, 7.3.5].
-- [ ] The bundled launcher's sha256 and signer equal `LauncherPin` (the W5 CI assertion passed in `pr.yml` for the tag) [7.3.4].
-- [ ] The seed index verifies against the shipped `keys.json` (W5 test green for the tag) [7.3.4].
-- [ ] Key custody written down (section F below) and signed off by the user (Q1) [7.3.4].
-- [ ] MobSF scan of the APK reviewed; findings attached to R6 [7.3.5].
-- [ ] R8 mapping archived (`dist/internal/<tag>/mapping/`) [7.3.5].
+- [ ] Тег существует при фиксации `main`; `pr.yml` на нем зелёный [7.3.1].
+- [ ] Ночная матрица в этом коммите выделена зеленым цветом: TV e2e API 28 и 34, без ОЖИДАЕМОГО сценария, телефон настроен API 28 и 35 [7.3.1].
+- [ ] `checkModuleGraph` зеленый в этом прогоне [7.3.1].
+- [ ] Проверка зависимостей: `gradle/verification-metadata.xml` находится в дереве, и сборка использовала его (сборка с измененным кэшированным jar-файлом завершается неудачей, БЕЗОПАСНОСТЬ 6.4, пункт 8; выполняется один раз для каждого выпуска, см. раздел E) [7.3.1].
+- [ ] Нет артефактов предварительной версии: `python3 scripts/dependency-report.py` перечисляет только стабильные контакты, а `gradle/libs.versions.toml` не имеет альфа-, бета-версии или rc-версии [7.3.1].
+- [ ] `scripts/build-internal-apk.sh <tag>` закончил с выходом 0 в forge [7.3.2].
+- [ ] Его выходные данные говорят `identical: yes` (две чистые сборки контейнера, идентичные по байтам) [7.3.2].
+- [ ] Его выходные данные говорят `apksigcopier compare: match` [7.3.2].
+- [ ] Напечатанное им SHA-256 копируется в `RELEASE-NOTES.md` (его записывает скрипт) и в поле выше [7.3.2].
+- [ ] `apksigner-verify.txt`: v2 true, v3 true, v1 false, один подписавший, сертификат SHA-256 — это ключ выпуска приложения [7.3.3].
+- [ ] `check-apk.txt` заканчивается при каждой пройденной проверке: пакет `tv.cleanyour.app`, `minSdkVersion 28`, `targetSdkVersion 36`, не подлежит отладке, точно разрешения D16, один экспортированный компонент, `allowBackup` false, нет открытого текста, конфигурация сетевой безопасности [7.3.3, 7.3.5].
+- [ ] sha256 и подписывающая сторона встроенной программы запуска равны `LauncherPin` (утверждение W5 CI передается в `pr.yml` для тега) [7.3.4].
+- [ ] Начальный индекс сверяется с отгруженным `keys.json` (зеленый тест W5 для тега) [7.3.4].
+- [ ] Хранение ключей записано (раздел F ниже) и подписано пользователем (Q1) [7.3.4].
+- [ ] Скан MobSF рассмотренного APK; выводы, прикрепленные к R6 [7.3.5].
+- [ ] Сопоставление R8 заархивировано (`dist/internal/<tag>/mapping/`) [7.3.5].
 
-## B. The user's phone (security checks before and during the session) [7.3.6]
+## Б. Телефон пользователя (проверка безопасности до и во время сеанса) [7.3.6]
 
-Setup on the host (the maintainer's machine): `adb` connected to the phone over USB or wireless debugging, by the
-user. The app is installed from the APK above: `adb install -r <apk>`.
+Настройка на хосте (машине сопровождающего): `adb` подключается к телефону через USB или беспроводная отладка пользователем. Приложение устанавливается из APK выше: `adb install -r <apk>`.
 
-- [ ] After install: `scripts/check-installed.sh` (or by hand: `adb shell dumpsys package tv.cleanyour.app`) shows the D16 permissions only, no `DEBUGGABLE`, no `ALLOW_BACKUP` flag.
-- [ ] The installed APK equals the release: `adb shell pm path tv.cleanyour.app`, `adb pull` it, `shasum -a 256` equals the field above, and `python3 scripts/check-apk.py <pulled apk>` passes.
-- [ ] Packet capture of the whole session (Welcome to Finish plus the Retro install), with PCAPdroid on the phone (no root, export pcap) or a capture on the Wi-Fi: the only peers are the TV and `github.com`, `api.github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com` and the awesome repo's Pages host; no DNS lookup for anything else.
-- [ ] mitmproxy with its CA installed as a user CA on the phone: every GitHub request of the app fails (index refresh shows the offline or error copy), nothing is downloaded through the proxy.
-- [ ] `adb logcat -d > session.log` right after Finish, then `python3 scripts/check-redaction.py session.log --secret <TV serial> --secret <TV address> --secret <phone serial>` exits 0 (no tokens, keys, codes, serials or full IPs).
-- [ ] The "Share diagnostics" zip and the "Save a copy" restore zip pass the same command.
-- [ ] `adb backup -f app.ab tv.cleanyour.app` yields an empty or refused backup (no app data).
-- [ ] A screenshot of the Allow screen and of "Reset my key" comes out black.
-- [ ] An overlay PoC drawn over "Make it clean" does not trigger it (the tap is refused while obscured).
+- [ ] После установки: `scripts/check-installed.sh` (или вручную: `adb shell dumpsys package tv.cleanyour.app`) отображаются только разрешения D16, без флага `DEBUGGABLE`, без `ALLOW_BACKUP`.
+- [ ] Установленный APK соответствует выпуску: `adb shell pm path tv.cleanyour.app`, `adb pull` он, `shasum -a 256` соответствует полю выше, а `python3 scripts/check-apk.py <pulled apk>` проходит.
+- [ ] Пакетный захват всего сеанса (Добро пожаловать в завершение плюс установка Retro) с помощью PCAPdroid на телефоне (без рута, экспорт pcap) или захват на Wi-Fi: единственные одноранговые узлы — это телевизор и `github.com`, `api.github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com` и хост Pages замечательного репозитория; нет DNS поиска чего-либо еще.
+- [ ] mitmproxy с центром сертификации, установленным в качестве пользовательского центра сертификации на телефоне: каждый запрос приложения GitHub завершается с ошибкой (обновление индекса показывает автономную копию или копию с ошибкой), через прокси ничего не загружается.
+- [ ] `adb logcat -d > session.log` сразу после завершения, затем `python3 scripts/check-redaction.py session.log --secret <TV serial> --secret <TV address> --secret <phone serial>` выходит из 0 (без токенов, ключей, кодов, серийных номеров или полных IP-адресов).
+- [ ] ZIP-архивы «Поделиться диагностикой» и ZIP-архивы восстановления «Сохранить копию» передают одну и ту же команду.
+- [ ] `adb backup -f app.ab tv.cleanyour.app` дает пустую или отклоненную резервную копию (без данных приложения).
+- [ ] Снимок экрана «Разрешить» и «Сбросить мой ключ» становится черным.
+- [ ] Наложение PoC, нарисованное поверх «Очистить», не запускает его (нажатие отклоняется, пока оно скрыто).
 
-## C. The Mi TV session (the user drives, the operator ticks) [7.3.7 to 7.3.18]
+## C. Сеанс Mi TV (пользователь водит, оператор тикает) [с 7.3.7 по 7.3.18]
 
-Start state: the app freshly installed, no TV known, the TV on, on the same Wi-Fi, network
-debugging on in Developer options. Keep a clock visible.
+Состояние запуска: приложение только что установлено, телевизор неизвестен, телевизор включен, тот же Wi-Fi, сетевая отладка включена в настройках разработчика. Держите часы на виду.
 
-### C1. Find and connect [7.3.7]
+### С1. Найти и подключить [7.3.7]
 
-- [ ] Welcome finds the Mi TV within 8 s (time from opening the app).
-- [ ] "Start" leads to screen 2 with the Android TV 9 copy.
-- [ ] The TV raises the Allow dialog; its fingerprint tail equals the one the phone shows ("ends in ..").
-- [ ] "Always allow" ticked on the TV, then OK.
-- [ ] The phone slides to S3 within 10 s of OK.
+- [ ] Добро пожаловать находит Mi TV в течение 8 секунд (время с момента открытия приложения).
+- [ ] «Пуск» ведет на экран 2 с копией Android TV9.
+- [ ] Телевизор выводит диалоговое окно «Разрешить»; хвост его отпечатка совпадает с тем, который показывает телефон («оканчивается на ..»).
+- [ ] «Всегда разрешать» поставил галочку на телевизоре, затем ОК.
+- [ ] Телефон переходит в режим S3 в течение 10 секунд после подтверждения.
 
-### C2. The plan [7.3.8]
+### С2. План [7.3.8]
 
-- [ ] S3 shows the Mi TV profile's groups with their counts.
-- [ ] "See the list" opens the sheet; the rows read well (friendly names, one-line descriptions).
-- [ ] Flipping one pill updates the count on S3.
-- [ ] "Change" on the Home screen row reorders the dock and the row updates.
-- [ ] "Show commands" lists one line per op (spot-check three lines against the plan).
+- [ ] S3 показывает группы профиля Mi TV с их количеством.
+- [ ] «Посмотреть список» открывает лист; строки читаются хорошо (понятные названия, однострочные описания).
+- [ ] Подбрасывание одной таблетки обновляет счетчик на S3.
+- [ ] «Изменить» в строке главного экрана меняет порядок закрепления и обновляет строки.
+- [ ] В разделе «Показать команды» указана одна строка для каждой операции (выборочная проверка трех строк по плану).
 
-### C3. Make it clean [7.3.9]
+### С3. Сделайте это чистым [7.3.9]
 
-- [ ] "Make it clean" raises the credential prompt exactly once ("Confirm it's you", "Before we change anything on Mi TV 4A").
-- [ ] Narration runs; a screenshot (thumbnail) appears between groups.
-- [ ] The Done count equals the number of completed steps in the journal ("Show details").
-- [ ] A refused op, if any, appears as one line in the list, not as a stop card.
+- [ ] «Очистить» вызывает запрос учетных данных ровно один раз («Подтвердите, что это вы», «Прежде чем мы что-нибудь изменим на Mi TV 4A»).
+- [ ] Повествование продолжается; Между группами появляется скриншот (миниатюра).
+- [ ] Счетчик «Выполнено» равен количеству выполненных шагов в журнале («Показать подробности»).
+- [ ] Отказ в выполнении операции, если таковой имеется, отображается в списке в виде одной строки, а не в виде карточки остановки.
 
-### C4. Takeover [7.3.10]
+### С4. Поглощение [7.3.10]
 
-- [ ] The launcher installs through the guarded reinstall (D36: "Replace the home screen app ..." step shown, once).
-- [ ] S4b shows the live thumbnail with the new home screen.
-- [ ] Pressing Home on the remote flips the live check.
-- [ ] "Yes, I see it": afterwards `ps -A | grep cleanyourtv-rollback` on the TV (from the operator's host, through the app's "Show details" or a laptop) shows nothing, and `/data/local/tmp/cleanyourtv/home-ok-<token>` exists.
-- [ ] Manage, "Use the TV's own home screen": the stock home is back.
-- [ ] "Clean it up again", then on the check screen "No, put it back": the stock home is back within 10 s.
-- [ ] "Clean it up again", then let the timer run out: the stock home is back within 10 s of the timeout.
-- [ ] "Clean it up again", then airplane mode on the phone right after the home switch: the stock home is back within 120 s (the TV watchdog alone).
+- [ ] Средство запуска устанавливается посредством защищенной переустановки (D36: шаг «Заменить приложение на главном экране…» показан один раз).
+- [ ] S4b показывает миниатюру в реальном времени на новом главном экране.
+- [ ] Нажатие «Домой» на пульте дистанционного управления переворачивает живую проверку.
+- [ ] "Да, вижу": после этого `ps -A | grep cleanyourtv-rollback` на телевизоре (с хоста оператора, через приложение "Показать детали" или ноутбук) ничего не показывает, а `/data/local/tmp/cleanyourtv/home-ok-<token>` есть.
+- [ ] Управление «Использовать главный экран телевизора»: стандартный главный экран вернулся.
+- [ ] «Очистите еще раз», затем на экране проверки «Нет, верните обратно»: сток возвращается в исходное состояние в течение 10 с.
+- [ ] «Очистите его еще раз», затем дайте таймеру истечь: запас возвращается в исходное состояние в течение 10 секунд после тайм-аута.
+- [ ] «Очисти еще раз», затем режим полета на телефоне сразу после переключения домой: стандартный дом возвращается в течение 120 секунд (только сторожевой таймер ТВ).
 
-### C5. Theme [7.3.11]
+### С5. Тема [7.3.11]
 
-- [ ] Aurora: the wallpaper and the navy background show on the TV.
-- [ ] Default: resets the look.
-- [ ] A hand-edited `config.json` on the TV (operator edits one key) makes the drift banner appear on the next connect.
-- [ ] "Restore mine" puts the app's config back and the banner goes away.
+- [ ] Aurora: на телевизоре отображаются обои и темно-синий фон.
+- [ ] По умолчанию: сбрасывает внешний вид.
+- [ ] Отредактированный вручную `config.json` на телевизоре (оператор редактирует одну клавишу) приводит к появлению баннера дрейфа при следующем подключении.
+- [ ] «Восстановить мою» возвращает конфигурацию приложения, и баннер исчезает.
 
-### C6. Retro module [7.3.12]
+### С6. Ретро-модуль [7.3.12]
 
-- [ ] Index refresh works; Retro v0.1.0 detail shows.
-- [ ] Install; the TV prompt's 12 hex characters equal the phone's ("6966 ed15 1f52" style, D1).
-- [ ] "Show card" on the TV is detected by the phone; the card is on the home screen.
-- [ ] "Remove from TV" removes it.
-- [ ] With the phone offline, the stale-index copy appears.
+- [ ] Обновление индекса работает; Подробные изображения Retro v0.1.0.
+- [ ] Установить; 12 шестнадцатеричных символов ТВ-подсказки соответствуют телефонному (стиль «6966 ed15 1f52», D1).
+- [ ] «Показать карту» на телевизоре определяется телефоном; карта находится на главном экране.
+- [ ] «Удалить с ТВ» удаляет его.
+- [ ] Когда телефон находится в автономном режиме, появляется устаревшая индексная копия.
 
-### C7. Restore [7.3.13]
+### С7. Восстановить [7.3.13]
 
-- [ ] "Put back" one package; the snackbar's Undo works.
-- [ ] Operator runs `pm enable` for one switched-off package on the TV; "Check for leftovers" finds and fixes it.
-- [ ] "Save a copy" writes the zip; its `restore.sh` is readable and names the right packages.
-- [ ] "Save a restore note" opens the share sheet with the right names.
-- [ ] `/sdcard/cleanyourtv/restore.txt` exists on the TV.
+- [ ] «Положить обратно» одну упаковку; Функция отмены в закусочной работает.
+- [ ] Оператор запускает `pm enable` за один выключенный пакет на телевизоре; «Проверка остатков» находит и исправляет это.
+- [ ] «Сохранить копию» пишет почтовый индекс; его `restore.sh` читается и называет правильные пакеты.
+- [ ] «Сохранить заметку о восстановлении» открывает общий лист с правильными именами.
+- [ ] `/sdcard/cleanyourtv/restore.txt` есть на телевизоре.
 
-### C8. Resilience [7.3.14]
+### С8. Устойчивость [7.3.14]
 
-- [ ] Wi-Fi off on the phone mid-run, then on: "Reconnecting", then "Carry on" finishes the run.
-- [ ] App swiped away mid-run, reopened: the resume prompt shows the right counts.
-- [ ] Phone screen off during a push: the push completes.
-- [ ] TV powered off mid-run: a stop card; power on, resume works.
-- [ ] DHCP address change of the TV (router reservation changed by the user): the app reconnects by name.
+- [ ] Wi-Fi выключается на телефоне в середине прогона, затем включается: «Повторное подключение», затем «Продолжить» завершает прогон.
+- [ ] Приложение было удалено в середине запуска и снова открыто: в строке возобновления отображаются правильные значения.
+- [ ] Экран телефона отключается во время нажатия: нажатие завершено.
+- [ ] Телевизор выключился во время работы: стоп-карта; включаю, возобновляю работу.
+- [ ] Изменение DHCP-адреса телевизора (резервирование роутера изменено пользователем): приложение переподключается по имени.
 
-### C9. Finish [7.3.15]
+### С9. Завершить [7.3.15]
 
-- [ ] "Switching debugging off... done".
-- [ ] Port 5555 refuses: from the host, `adb connect <TV address>:5555` fails.
-- [ ] Manage chip reads "Debugging off".
-- [ ] Turning debugging on again on the TV: the returning step M1a continues on its own.
+- [ ] «Отключение отладки... готово».
+- [ ] Порт 5555 отказывается: с хоста `adb connect <TV address>:5555` происходит сбой.
+- [ ] Чип управления гласит: «Отладка выключена».
+- [ ] Снова включаем отладку на телевизоре: возвратный шаг М1а продолжается самостоятельно.
 
-### C10. Undo everything [7.3.16]
+### С10. Отменить все [7.3.16]
 
-- [ ] Preview shows the full list.
-- [ ] The outlined red button, then the credential prompt.
-- [ ] Narration; the stock home is back.
-- [ ] Every package re-enabled (`pm list packages -d` on the TV matches the baseline's disabled list).
-- [ ] The Manage card reads "Original".
+- [ ] Предварительный просмотр показывает полный список.
+- [ ] Обведенная красная кнопка, затем запрос учетных данных.
+- [ ] Повествование; складской дом вернулся.
+- [ ] Каждый пакет повторно включен (`pm list packages -d` на телевизоре соответствует списку отключенных базовых показателей).
+- [ ] На карточке «Управление» указано «Оригинал».
 
-### C11. Accessibility [7.3.17]
+### С11. Доступность [7.3.17]
 
-- [ ] TalkBack over screens 1 to 5: headings announced, the live region reads progress, the countdown announces at 60, 30 and 10.
-- [ ] 200% font scale: nothing clipped on screens 1 to 5.
-- [ ] Light theme pass.
+- [ ] TalkBack на экранах с 1 по 5: объявляются заголовки, в реальном времени отображается прогресс, обратный отсчет объявляется на 60, 30 и 10.
+- [ ] Масштаб 200% font: на экранах с 1 по 5 ничего не обрезано.
+- [ ] Светлая тема проходит.
 
-### C12. Forget and reset [7.3.18]
+### С12. Забыть и сбросить [7.3.18]
 
-- [ ] "Forget this TV" and "Delete everything" leave no files (`adb shell run-as` is not available on a release build, so check with "Delete everything" then the app's storage size in Settings > Apps: 0 data).
-- [ ] "Reset my key" makes the TV ask Allow again on the next connect.
+- [ ] «Забыть этот телевизор» и «Удалить все» не оставляют файлов (`adb shell run-as` недоступен в сборке выпуска, поэтому проверьте «Удалить все», а затем размер хранилища приложения в «Настройки» > «Приложения: 0 данных»).
+- [ ] «Сбросить мой ключ» заставляет телевизор снова запросить «Разрешить» при следующем подключении.
 
-## D. Sign-off
+## D. Подписание
 
-- [ ] R6 (`SECURITY-REVIEW-0.1.md`) written, with the evidence above attached.
-- [ ] The user's go on Q1, Q3, Q4 recorded.
-- [ ] The APK and its SHA-256 in `dist/` with the release notes (internal).
+- [ ] Написано R6 (`SECURITY-REVIEW-0.1.md`) с приложенными выше доказательствами.
+- [ ] Записаны действия пользователя в Q1, Q3, Q4.
+- [ ] APK и его SHA-256 в `dist/` с примечаниями к выпуску (внутренними).
 
-## E. Rehearsal record (W9, before the user's session)
+## E. Запись репетиции (W9, перед сеансом пользователя)
 
-The same flow, run by W9 against the emulator and the fake adbd, so the session above meets no
-surprise from the harness side.
+Тот же поток, запускаемый W9 против эмулятора и поддельного adbd, поэтому приведенный выше сеанс не вызывает удивления со стороны обвязки.
 
-| Date | What ran | Result |
+| Дата | Что побежало | Результат |
 | :- | :- | :- |
-| 2026-10-19 | `scripts/emulator-on-forge.sh run 28`: API 28 Android TV emulator in a 3 GB container on forge under the build lock | S00 harness smoke 4 of 4 passed, 17 scenarios PENDING on W2 to W5 (DECISIONS-W9.md, Evidence) |
-| 2026-10-19 | `scripts/build-internal-apk.sh <throwaway tag> --test-key` | two clean builds identical, apksigcopier match, sha256 printed; check-apk 12 of 15 (W8 manifest pending) |
-| 2026-10-19 | Dependency verification tamper test | build failed on the tampered hash, as it must |
-| (at I1 to I3) | The full suite with W2 to W5 merged (no PENDING), then the app on a phone emulator against the fake adbd persona | |
+| 2026-10-19 | `scripts/emulator-on-forge.sh run 28`: API 28 Android TV эмулятор в контейнере 3 ГБ на forge под блокировкой сборки | S00 привязной дым 4 из 4 пройдены, 17 сценариев ОЖИДАЮТСЯ на этапах от W2 до W5 (DECISIONS-W9.md, Доказательства) |
+| 2026-10-19 | `scripts/build-internal-apk.sh <throwaway tag> --test-key` | две чистые сборки идентичны, apksigcopier совпадает, напечатан sha256; check-apk 12 из 15 (ожидается манифест W8) |
+| 2026-10-19 | Тест на вмешательство для проверки зависимостей | сборка не удалась на подделанном хэше, как и должно быть |
+| (от I1 до I3) | Полный пакет с W2 и W5 объединен (не ОЖИДАЕТСЯ), затем приложение на эмуляторе телефона против поддельного образа adbd. | |
 
-Dependency verification tamper test (section A): change one byte of a cached jar in a scratch
-Gradle home, run `./gradlew help --offline`: the build must fail with a verification error.
+Тест на подделку проверки зависимостей (раздел A): измените один байт кэшированного jar-файла в нулях Gradle home, запустите `./gradlew help --offline`: сборка должна завершиться неудачно с ошибкой проверки.
 
-## F. Key custody (Q1)
+## F. Хранение ключей (1 квартал)
 
-| Key | Where it lives | Who can use it | Backup |
+| Ключ | Где он живет | Кто может использовать это | Резервное копирование |
 | :- | :- | :- | :- |
-| App release key (`cleanyourtv-release`) | the maintainer's offline key store only; never in CI (superseded 2026-10-20: see the note below) | the maintainer; `scripts/release-on-forge.sh` signs on the maintainer's machine, the key never reaches the build host | offline copy chosen by the user |
-| Launcher signing key (Q1) | W5 records it | | |
-| Index root and signing keys (minisign) | W5 records them | | |
-| `SHA256SUMS` minisign key | GitHub `release` environment secret | release.yml | offline copy |
+| Ключ выпуска приложения (`cleanyourtv-release`) | только автономное хранилище ключей сопровождающего; никогда в CI (заменено 20 октября 2026 г.: см. примечание ниже) | сопровождающий; `scripts/release-on-forge.sh` на машине сопровождающего, ключ никогда не достигает хоста сборки | автономная копия, выбранная пользователем |
+| Ключ подписи лаунчера (Q1) | W5 записывает это | | |
+| Корень индекса и ключи подписи (minisign) | W5 записывает их | | |
+| `SHA256SUMS` клавиша миниподписи | GitHub `release` секрет окружающей среды | релиз.yml | автономная копия |
 
-The app release key does not exist yet. The user generates it offline (W9 never does):
+Ключ выпуска приложения еще не существует. Пользователь генерирует его в автономном режиме (W9 никогда этого не делает):
 
 ```
 keytool -genkeypair -keystore release.p12 -storetype PKCS12 -alias cleanyourtv \
   -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Clean Your TV"
 ```
 
-and keeps the password in a one line file next to it, both in the maintainer's key store with
-mode 600.
+и сохраняет пароль в однострочном файле рядом с ним, оба в хранилище ключей сопровождающего с режимом 600.
 
-Note (2026-10-20, release prep for 0.1.0): the key was generated as above; CI never signs.
-`scripts/release-on-forge.sh` replaced `scripts/build-internal-apk.sh` and `sign-and-compare.sh`:
-it builds twice on the build host, signs on the maintainer's machine and checks the result with
-`scripts/verify-release.sh`; the expected signer lives in `docs/release-signer.sha256`. The
-`SHA256SUMS` minisign key and the `release` environment secrets below are not used.
+Примечание (20 октября 2026 г., подготовка к выпуску 0.1.0): ключ был сгенерирован, как указано выше; CI никогда не подписывает. `scripts/release-on-forge.sh` заменил `scripts/build-internal-apk.sh` и `sign-and-compare.sh`: он выполняет сборку дважды на хосте сборки, подписывается на машине сопровождающего и проверяет результат с помощью `scripts/verify-release.sh`; предполагаемый подписавшийся живет в `docs/release-signer.sha256`. Ключ мини-подписи `SHA256SUMS` и секреты среды `release`, указанные ниже, не используются.
 
-- [ ] The certificate digest (`keytool -list -v -keystore release.p12` prompts for the password;
-  take the SHA256 line without colons) is exported as `CYT_RELEASE_CERT_SHA256` for
-  `scripts/build-internal-apk.sh` and set as the `release` environment variable
-  `RELEASE_CERT_SHA256`, so `check-apk.py` compares the signer with it.
-- [ ] Before the first CI release: the `release` environment has a required reviewer with
-  "prevent self-review" and deployment tags limited to `v*`, and a tag ruleset lets only the
-  maintainer create, move or delete `v*` tags.
+- [ ] Дайджест сертификата (`keytool -list -v -keystore release.p12` запрашивает пароль; возьмите строку SHA256 без двоеточий) экспортируется как `CYT_RELEASE_CERT_SHA256` для `scripts/build-internal-apk.sh` и устанавливается как переменная среды `release` `RELEASE_CERT_SHA256`, поэтому `check-apk.py` сравнивает подписавшего с ним.
+- [ ] Перед первым выпуском CI: в среде `release` есть обязательный рецензент с функцией «предотвратить самопроверку» и тегами развертывания, ограниченными `v*`, а набор правил тегов позволяет только сопровождающему создавать, перемещать или удалять теги `v*`.

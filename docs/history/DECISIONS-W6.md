@@ -1,98 +1,36 @@
-# W6 decisions: backup, restore files, restore note
+# Решения W6: резервное копирование, восстановление файлов, заметка о восстановлении
 
-Stream W6, 2026-10-19. Module `:core:backup`, built against product spec section 5.10 and 5.13
-(after gate R0) and the fakes in `:testing:fixtures`. No frozen signature changed; no RFC.
+Стрим W6, 19 октября 2026 г. Модуль `:core:backup`, созданный на основе разделов спецификаций продукта 5.10 и 5.13 (после шлюза R0) и подделок в `:testing:fixtures`. Ни одна замороженная подпись не изменилась; нет RFC.
 
-## What is in the module
+## Что есть в модуле
 
-| Class | Implements | Notes |
+| Класс | Орудия | Примечания |
 | :- | :- | :- |
-| `DocumentSnapshotStore(docs, keep = 20)` | `SnapshotStore` | gzip JSON through `SnapshotCodec` at `tvs/<tvId>/snapshots/<takenAtMs 13 digits>-<REASON>-<contentHash>.json.gz` |
-| `ZipRestoreBundleWriter(renderer, clock, appVersion, profiles?, zone)` | `RestoreBundleWriter` | the ARCHITECTURE 5.4 zip |
-| `RestoreBundleReader` | | checks a zip and decodes it (for the round trip now, for import in 0.2) |
-| `DefaultTvRestoreFiles(clock, zone)` | `TvRestoreFiles` | `restore-point.json` schema 1 and `restore.txt` (D44) |
+| `DocumentSnapshotStore(docs, keep = 20)` | `SnapshotStore` | gzip с JSON по `SnapshotCodec` и `tvs/<tvId>/snapshots/<takenAtMs 13 digits>-<REASON>-<contentHash>.json.gz` |
+| `ZipRestoreBundleWriter(renderer, clock, appVersion, profiles?, zone)` | `RestoreBundleWriter` | АРХИТЕКТУРА 5.4 zip |
+| `RestoreBundleReader` | | проверяет zip-архив и декодирует его (сейчас для туда и обратно, для импорта в 0.2) |
+| `DefaultTvRestoreFiles(clock, zone)` | `TvRestoreFiles` | `restore-point.json` схема 1 и `restore.txt` (D44) |
 | `PlainRestoreNote` | `RestoreNote` | D47 |
-| `RestoreCommands(renderer)`, `RestoreScripts`, `ChangeSummary`, `ChangeJson` | | undo steps, the laptop files, the net effect of the changes, the ChangeRecord codec |
+| `RestoreCommands(renderer)`, `RestoreScripts`, `ChangeSummary`, `ChangeJson` | | шаги отмены, файлы ноутбука, конечный эффект изменений, кодек ChangeRecord |
 
-## Decisions
+## Решения
 
-- D-W6-1 The undo lines come from the app's `OpRenderer` (`inverse`, then `render`), injected
-  into `ZipRestoreBundleWriter`. `:core:backup` builds no shell command itself, so `commands.txt`,
-  `restore.sh` and `restore.ps1` carry the phone's own lines (ARCHITECTURE 5.4 "same lines",
-  SECURITY 3.4 rule 5). An undo that is refused, has no prior, needs a transfer, or has no inverse
-  because something cannot be rebuilt (an app that was on the TV before us and is gone, a file
-  that existed before) becomes a "not possible from a computer" entry with the reason.
-- D-W6-2 (rewritten in T5 after R5-W6 M1 and M2) The laptop files undo in the planner's order.
-  `RestoreCommands` takes `UndoOrder.undoOrder(changes)` from `:core:ops`, the helper W3's
-  `DefaultPlanner.undoEverything` uses: one record per item (a package's state, a setting, the
-  home screen, an app we installed, a file we wrote), the EARLIEST, so each item goes back to its
-  state before this app first touched it; items in phases: package states, settings, the home
-  screen, our apps, our files (so the stock launcher is switched on before HOME moves, and our
-  launcher is removed only after HOME is back); inside a phase the item first touched most
-  recently goes first. Each record goes through `renderer.inverse`. A `null` inverse of a package
-  state or setting change is a change that left the item as it was (W3: already in that state;
-  `adb_enabled` and `adb_wifi_enabled` are never switched back on): no step. What the records
-  already took back has no step either: an app we installed and later removed again (no
-  uninstall, no "cannot be reinstalled" entry), any step aimed at a package the records leave
-  uninstalled (its state, a home screen in it, files in its folder), a file we wrote and later
-  deleted. Unlike the phone, a script cannot read the TV, so it does not skip an item the TV
-  already shows in its first state; that line repeats the state and changes nothing. On a TV that
-  still shows every change the default script runs exactly the lines of the phone's Undo
-  everything that keeps the launcher, and with `--remove-apps` those of the one that removes it
-  (less the file in the launcher's folder, which goes with the app); tests
-  `theStepsAreThePhonesUndoEverything` and `whereThePhoneSkipsAnItemAlreadyBackTheScriptRepeatsIt`
-  hold this with the real planner and `ShellRenderer`. Left out as before: reads, settles, the
-  HOME watchdog and its confirm, restarts, `debug_off`, reboot, `mkdir`, and our own files under
-  `/sdcard/cleanyourtv` (rewritten by every plan).
-- D-W6-3 TV identity in the scripts without a serial in the file: `restore.sh` and `restore.ps1`
-  compute `TvId` on the laptop (first 16 hex of sha256(`ro.serialno` + `ro.product.device`), the
-  D37 formula) and stop with exit 3 before any write when it differs, or when no sha256 tool exists
-  (`sha256sum`, `shasum`, `openssl`), unless `--allow-other-tv` (`-AllowOtherTv`) is passed. The
-  adb device serial is passed with `-s`, or `--host IP[:PORT]` connects first (port 5555 default).
-- D-W6-4 Uninstall steps (our launcher, modules) run only with `--remove-apps` (`-RemoveApps`); in
-  `commands.txt` they are commented with a `# remove-app: ` prefix. This matches the app's default
-  "keep it installed as an ordinary app" (UX 4.13). Other options: `--dry-run` prints the lines
-  without calling adb. A failed step is reported and the rest run; exit 1 at the end.
-- D-W6-5 Free text (nickname, room, the model the TV reports, profile notes) never reaches a script
-  as code: printable ASCII on one line, inside a comment or a quoted literal only. TV lines are
-  double quoted when nothing in them is special inside double quotes, else single quoted.
-- D-W6-6 `snapshot.json` in the zip is the BASELINE with `facts.serialLast4` blanked and the hash
-  recomputed (manifest `"redacted": ["snapshot.facts.serialLast4"]`). No file holds the serial,
-  the address, the subnet or Wi-Fi data. `restore-point.json` (on the TV's shared storage) also
-  leaves out the nickname; `restore.txt` names the TV by nickname and model.
-- D-W6-7 Snapshot store: the first BASELINE of a TV is never pruned; later BASELINEs count with
-  the rest. `save` refuses a snapshot whose `contentHash` is not `SnapshotCodec.hash`, is a no-op
-  for a known hash, and prunes to `keep` (20) afterwards, so the store stays bounded even if no
-  caller prunes.
-- D-W6-8 The zip is deterministic for the same inputs: fixed entry order (manifest first), entry
-  time = `createdAtMs`. The reader accepts only the known entry names, each once, at most 8 MiB
-  each and 32 MiB in all, and checks every size and sha256 against the manifest both ways.
-- D-W6-9 The restore note lists friendly names (`FactsTable`, else the package name), sorted, at
-  most 40 then "and N more, listed on the TV under Files > cleanyourtv". The home screen line
-  appears when HOME was changed; "Keep hidden is always a safe answer" when a module was installed.
-  `dateText` is formatted by the caller in the phone's locale.
+- D-W6-1 Строки отмены берутся из `OpRenderer` приложения (`inverse`, затем `render`), введенного в `ZipRestoreBundleWriter`. `:core:backup` сама не создает команду оболочки, поэтому `commands.txt`, `restore.sh` и `restore.ps1` содержат собственные строки телефона (АРХИТЕКТУРА 5.4 «те же строки», БЕЗОПАСНОСТЬ 3.4, правило 5). Отмена, которая отклонена, не имеет предшествующей операции, требует переноса или не имеет обратной операции, поскольку что-то невозможно восстановить (приложение, которое было на телевизоре до нас и исчезло, файл, который существовал раньше), становится записью «невозможно с компьютера» с указанием причины.
+- D-W6-2 (переписано в T5 после R5-W6 M1 и M2) Файлы ноутбука отменяются в порядке планировщика. `RestoreCommands` берет `UndoOrder.undoOrder(changes)` из `:core:ops`, `DefaultPlanner.undoEverything` помощника W3 использует: одну запись для каждого элемента (состояние пакета, настройку, главный экран, приложение, которое мы установили, файл, который мы написали), САМЫЙ РАНЬШИЙ, поэтому каждый элемент возвращается в свое состояние до того, как это приложение впервые коснулось его; элементы поэтапно: состояния пакетов, настройки, главный экран, наши приложения, наши файлы (поэтому стандартная программа запуска включается до перемещения HOME, а наша программа запуска удаляется только после возвращения HOME); внутри фазы первым идет элемент, которого коснулись в последний раз. Каждая запись проходит через `renderer.inverse`. `null` инверсия состояния пакета или изменения настроек — это изменение, при котором элемент остается в том виде, в котором он был (W3: уже в этом состоянии; `adb_enabled` и `adb_wifi_enabled` никогда не включаются обратно): нет шага. То, что уже забрали записи, также не имеет никакого шага: приложение, которое мы установили, а затем снова удалили (без удаления, без записи «невозможно переустановить»), любой шаг, направленный на пакет, который записи оставляют неустановленным (его состояние, главный экран в нем, файлы в его папке), файл, который мы написали, а затем удалили. В отличие от телефона, сценарий не может читать телевизор, поэтому он не пропускает элемент, который телевизор уже показывает в своем первом состоянии; эта строка повторяет состояние и ничего не меняет. На телевизоре, который по-прежнему показывает каждое изменение, сценарий по умолчанию запускает в точности те же строки, что и телефон «Отменить все, что сохраняет панель запуска», и с помощью `--remove-apps` те, которые его удаляют (за исключением файла в папке программы запуска, который идет вместе с приложением); тесты `theStepsAreThePhonesUndoEverything` и `whereThePhoneSkipsAnItemAlreadyBackTheScriptRepeatsIt` проверяют это с настоящим планировщиком и `ShellRenderer`. Оставлено, как и прежде: чтение, установка, HOME Watchdog и его подтверждение, перезапуск, `debug_off`, перезагрузка, `mkdir` и наши собственные файлы под `/sdcard/cleanyourtv` (переписанные по каждому плану).
+- Идентификатор ТВ D-W6-3 в сценариях без серийного номера в файле: `restore.sh` и `restore.ps1` вычислите `TvId` на ноутбуке (первые 16 шестнадцатеричных чисел sha256(`ro.serialno` + `ro.product.device`), формула D37) и остановитесь с выходом 3 перед любой записью, если он отличается или когда инструмент sha256 не существует (`sha256sum`, `shasum`, `openssl`), если не пройден `--allow-other-tv` (`-AllowOtherTv`). Серийный номер устройства adb передается с помощью `-s`, или `--host IP[:PORT]` подключается первым (порт 5555 по умолчанию).
+- D-W6-4 Действия по удалению (наш лаунчер, модули) выполняются только с `--remove-apps` (`-RemoveApps`); в `commands.txt` они комментируются префиксом `# remove-app: `. Это соответствует стандартному положению приложения «оставлять его установленным как обычное приложение» (UX 4.13). Другие варианты: `--dry-run` печатает строки без вызова adb. Сообщается о неудачном шаге, а остальные выполняются; выход 1 в конце.
+- D-W6-5 Свободный текст (псевдоним, комната, модель, о которой сообщает телевизор, заметки профиля) никогда не доходит до сценария в виде кода: печатаемый ASCII только в одной строке, только внутри комментария или в кавычках. ТВ-строки заключаются в двойные кавычки, если в них нет ничего особенного внутри двойных кавычек, в противном случае – в одинарные.
+- D-W6-6 `snapshot.json` в почтовом индексе — это БАЗОВАЯ ЛИНИЯ с пустым `facts.serialLast4` и перерасчетом хеша (манифест `"redacted": ["snapshot.facts.serialLast4"]`). Ни один файл не содержит серийный номер, адрес, подсеть или данные Wi-Fi. `restore-point.json` (в общей памяти телевизора) также не учитывает псевдоним; `restore.txt` называет телевизор по нику и модели.
+- D-W6-7 Хранилище моментальных снимков: первая БАЗОВАЯ ЛИНИЯ телевизора никогда не обрезается; более поздние БАЗОВЫЕ ЛИНИИ учитываются вместе с остальными. `save` отклоняет снимок, у которого `contentHash` не `SnapshotCodec.hash`, является неактивным для известного хеша и впоследствии сокращается до `keep` (20), поэтому хранилище остается ограниченным, даже если ни один вызывающий объект не сокращает его.
+- D-W6-8 zip является детерминированным для тех же входных данных: фиксированный порядок ввода (сначала манифест), время входа = `createdAtMs`. Программа чтения принимает только известные имена записей, каждое по одному разу, не более 8 МБ каждое и всего 32 МБ, и проверяет каждый размер и sha256 по манифесту в обоих направлениях.
+- D-W6-9 В примечании к восстановлению перечислены понятные имена (`FactsTable`, иначе имя пакета), отсортированные, максимум 40, затем «и еще N, перечисленные на телевизоре в разделе «Файлы» > «cleanyourtv». Строка главного экрана появляется при изменении ДОМОЙ; «Сохранять скрытым — всегда безопасный ответ», когда модуль был установлен. `dateText` форматируется вызывающим абонентом в языковом стандарте телефона.
 
-## Tests
+## Тесты
 
-`./gradlew :core:backup:check`. The shell-interpreter test (`RestoreShellTest`) takes `restore.sh`
-from an exported and re-read zip and runs it under every POSIX shell found (dash as `/bin/sh` in
-the forge container, bash in POSIX mode, and others when installed) against a stub `adb`
-(`src/test/resources/stub/adb`) that keeps the fake TV as files, refuses any line that is not
-constant words and single-quoted tokens, tokenises lines like the TV's sh and logs every call. It
-checks: the baseline comes back exactly with `--remove-apps`, and plus our launcher without it;
-another TV, or no sha256 tool, stops with exit 3 and no write; `-s` reaches every adb call;
-`--host` connects first; `--dry-run` calls nothing; a failing step is reported while the rest
-run; a hostile nickname and model stay inert under `sh -n` and a real run; after the R5-W6 M1
-flow (setup, the TV's own home screen, the new one removed) the script ends at the baseline with
-exit 0 and sends no line naming the removed launcher. All of it with W3's `ShellRenderer`. `TvRestoreFilesTest`
-runs the pinned upstream `tools/restore.sh` itself (bash) on our `restore.txt`.
+`./gradlew :core:backup:check`. Тест интерпретатора оболочки (`RestoreShellTest`) берет `restore.sh` из экспортированного и перечитанного zip-архива и запускает его под каждой найденной оболочкой POSIX (дефис как `/bin/sh` в контейнере forge, bash в режиме POSIX и другие при установке) против заглушки `adb` (`src/test/resources/stub/adb`), которая сохраняет поддельный TV в виде файлов, отклоняет любую строку, которая не является постоянными словами и токены в одинарных кавычках, токенизирует строки, такие как sh на телевизоре, и регистрирует каждый вызов. Он проверяет: возвращается базовая линия ровно с `--remove-apps`, и плюс наш лаунчер без нее; другой телевизор или инструмент sha256 останавливается с выходом 3 и не записывает; `-s` достигает каждого вызова adb; `--host` подключается первым; `--dry-run` ничего не называет; сообщается о неудачном этапе, пока выполняются остальные; враждебный никнейм и модель остаются инертными под `sh -n` и настоящим бегом; после потока R5-W6 M1 (настройка, собственный главный экран телевизора, новый удален) сценарий завершается на базовой линии с выходом 0 и не отправляет строку с именем удаленной панели запуска. И все это с W3 `ShellRenderer`. `TvRestoreFilesTest` запускает сам закрепленный вышестоящий `tools/restore.sh` (bash) на нашем `restore.txt`.
 
-## Open for other streams
+## Открыт для других потоков
 
-- W3 (done in T6, R5-W6 M2): every test runs with W3's real `ShellRenderer`; the stand-in
-  `ReferenceRenderer` is deleted. The stub adb takes the real quoting (`'pm' 'enable' ...`).
-- W2: `restore.sh` relies on the D37 formula exactly (no separator, values as `getprop` prints
-  them without the line break). If the session trims or normalises differently, tell W6.
-- W8: wire `DocumentSnapshotStore` over `FileStore`, `ZipRestoreBundleWriter` with the app's
-  renderer, clock, version and profile source, and `RestoreBundle.fileName` for the SAF name. The
-  WRITE_RESTORE_POINT blobs are `DefaultTvRestoreFiles` output stored in the BlobStore.
+- W3 (выполнено в T6, R5-W6 M2): каждый тест выполняется с реальным `ShellRenderer` W3; дублер `ReferenceRenderer` удаляется. Заглушка adb принимает настоящие кавычки (`'pm' 'enable' ...`).
+- W2: `restore.sh` точно опирается на формулу D37 (без разделителя, значения, такие как `getprop`, печатаются без разрыва строки). Если сеанс обрезается или нормализуется по-другому, сообщите об этом W6.
+- W8: подключите `DocumentSnapshotStore` к `FileStore`, `ZipRestoreBundleWriter` с источником рендеринга приложения, часами, версией и источником профиля и `RestoreBundle.fileName` для имени SAF. Большие двоичные объекты WRITE_RESTORE_POINT — это выходные данные `DefaultTvRestoreFiles`, хранящиеся в BlobStore.

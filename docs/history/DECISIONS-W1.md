@@ -1,258 +1,94 @@
-# W1 decisions: foundation and fakes
+# Решения W1: фундамент и фейки
 
-Stream W1, 2026-10-19. Built against product spec section 5 as fixed by gate R0 (verdict FREEZE
-WITH FIXES). Every pin below was resolved from Google Maven, Maven Central or the Gradle Plugin
-Portal by a green `./gradlew check assembleDebug :app:assembleRelease :app:checkApkSizeRelease` on
-forge (`scripts/build-on-forge.sh`, `eclipse-temurin:21-jdk`, 3 GB cap) on that date.
+Трансляция W1, 19 октября 2026 г. Создано в соответствии с разделом 5 спецификации продукта, исправленным воротами R0 (вердикт ЗАМОРАЖИВАНИЕ С ИСПРАВЛЕНИЯМИ). Каждый пин, указанный ниже, был разрешен из Google Maven, Maven Central или Gradle Plugin Portal зеленым `./gradlew check assembleDebug :app:assembleRelease :app:checkApkSizeRelease` в forge (`scripts/build-on-forge.sh`, `eclipse-temurin:21-jdk`, ограничение в 3 ГБ) в тот день.
 
-## Toolchain pins (D34)
+## Штифты инструментальной цепи (D34)
 
-| Item | Pin | Note |
+| Товар | Пин-код | Примечание |
 | :- | :- | :- |
-| Android Gradle Plugin | 9.4.1 | As ARCHITECTURE 7.2. 9.5.0 is alpha only |
-| Gradle | 9.7.1 | The spec says "the 9 line AGP 9.4 requires" without a number. 9.7.1 (2026-08-19) is the newest stable that predates both AGP 9.4.0 (2026-09-01) and Kotlin 2.4.20 (2026-09-07), so both were released against it; 9.8.x came later. Wrapper pinned by `distributionSha256Sum` |
-| Kotlin (and the Compose compiler and serialization plugins) | 2.4.21 | As ARCHITECTURE 7.1. 2.5.0 is Beta |
-| JDK | 21 (Temurin) | Gradle runs on it; JVM modules use a JDK 21 toolchain; Android `compileOptions` 21 |
-| Compose BOM | 2026.09.00 | UI, foundation, runtime 1.12.1; Material 3 1.4.0, as ARCHITECTURE 7.1 |
-| Navigation 3 | 1.2.0 | Catalogued; first used by W8 |
-| kotlinx-coroutines | 1.11.0 | |
-| kotlinx-serialization | 1.11.0 | 1.12.0 is RC |
-| activity-compose 1.13.0, lifecycle 2.11.0, profileinstaller 1.4.1 | as listed | Catalogued for W8 |
-| okio 3.18.2, bcprov-jdk18on 1.86 | as listed | Catalogued for W2 and W5 |
-| JUnit 4.13.2, Robolectric 4.17, Roborazzi 1.76.0, Turbine 1.2.1, kotest-property 6.2.6, apksig 9.4.1, androidx.test ext junit 1.3.0, uiautomator 2.4.0, baselineprofile 1.5.0 | as listed | Test and build only |
-| foojay-resolver-convention | 1.0.0 | Settings plugin |
-| compileSdk / targetSdk / minSdk | 37 / 36 / 28 | See RFC-W1-3 |
+| Android Gradle Плагин | 9.4.1 | Как АРХИТЕКТУРА 7.2. 9.5.0 — это только альфа |
+| Gradle | 9.7.1 | В спецификации указано, что «требуется 9-строчный AGP 9.4» без номера. 9.7.1 (19 августа 2026 г.) — это новейшая стабильная версия, предшествовавшая AGP 9.4.0 (01 сентября 2026 г.) и Kotlin 2.4.20 (07 сентября 2026 г.), поэтому обе версии были выпущены против нее; 9.8.x появилась позже. Обертка закреплена пользователем `distributionSha256Sum` |
+| Kotlin (и плагины компилятора Compose и сериализации) | 2.4.21 | Как АРХИТЕКТУРА 7.1. 2.5.0 — это бета-версия |
+| JDK | 21 (Темурин) | Gradle бежит по нему; В модулях JVM используется набор инструментов JDK 21; Android `compileOptions` 21 |
+| Составление спецификации | 2026.09.00 | Пользовательский интерфейс, основа, среда выполнения 1.12.1; Материал 3 1.4.0, как АРХИТЕКТУРА 7.1 |
+| Навигация 3 | 1.2.0 | Каталогизированный; впервые использован W8 |
+| Kotlinx-сопрограммы | 1.11.0 | |
+| Kotlinx-сериализация | 1.11.0 | 1.12.0 — это RC |
+| Activity-Compose 1.13.0, жизненный цикл 2.11.0, Profileinstaller 1.4.1 | как указано | В каталоге для W8 |
+| окио 3.18.2, bcprov-jdk18 на 1.86 | как указано | В каталоге для W2 и W5. |
+| JUnit 4.13.2, Robolectric 4.17, Roborazzi 1.76.0, Turbine 1.2.1, kotest-property 6.2.6, apksig 9.4.1, androidx.test ext junit 1.3.0, uiautomator 2.4.0, baselineprofile 1.5.0 | как указано | Только тестирование и сборка |
+| соглашение-foojay-resolver | 1.0.0 | Плагин настроек |
+| компилироватьSdk/targetSdk/minSdk | 37 / 36 / 28 | См. RFC-W1-3. |
 
-Every pin named in the spec exists as a stable release; none had to be replaced.
+Каждый вывод, указанный в спецификации, существует как стабильная версия; ни один не пришлось заменять.
 
-## Decisions taken inside W1
+## Решения, принятые в рамках W1
 
-- D-W1-1 Module placement follows section 5 after R0: every shared type and seam is in
-  `:core:model` (packages `core.model`, `core.session`, `core.discovery`, `core.store`). There is
-  no separate `:core:store` module: the W1 row's "`:core:store` seams" are the `core.store` package
-  inside `:core:model`, as section 5.13 says.
-- D-W1-2 Layers in `ModuleRules.kt`: model 0; spec, ops, adb wire, adb pairing 1; adb session,
-  probe, trust, fake-adbd 2; planner, registry, backup 3; engine 4; flows and testing fixtures 5;
-  android modules and e2e 6; ui 7; features 8; app 9; benchmark 10. A module may depend only on a
-  lower number. Test configurations may use anything (that is how `:testing:fixtures` reaches every
-  module's tests). Rules 2, 3, 5 and 6 of ARCHITECTURE 1.3 are checked too; see RFC-W1-1 for the
-  engine row.
-- D-W1-3 AGP 9 built-in Kotlin for Android modules (no `kotlin-android` plugin); configuration
-  cache and build cache on; Kotlin compiler in process (forge's 3 GB cap).
-- D-W1-4 Explicit API mode is off. Section 5 is copied verbatim and has no visibility modifiers;
-  strict mode would reject it, warning mode would bury real warnings.
-- D-W1-5 `SnapshotCodec` (W1-owned, R0: 15) is implemented in `:core:model` by `SnapshotJson` with
-  kotlinx-serialization-json's element API (no compiler plugin): compact JSON, `schema` 1, fixed key
-  order, maps sorted by key, sets sorted, components as `pkg/cls`, overlay as base64, and
-  `contentHash` = sha256 of the canonical bytes with `"contentHash":""`. `decode` rejects another
-  schema and a hash that does not match. This adds serialization-json to `:core:model`
-  (ARCHITECTURE 1.2 lists serialization-core only); the allowlist reflects it.
-- D-W1-6 APK size gate: `checkApkSize<Variant>` on `:app`, 8 MiB (8,388,608 bytes) hard; a proof
-  run may lower it with `-Pcleanyourtv.apkSizeLimitBytes=N`. The release APK of the empty tree is
-  226,415 bytes; the gate failed as expected with the limit at 100,000. The debug APK (30 MB,
-  unminified Compose) is not gated.
-- D-W1-7 `:benchmark` has a build file but no plugin yet: W9 applies `com.android.test` and the
-  baseline profile plugin. `:adb:pairing` is empty (0.2).
-- D-W1-8 Upstream submodule `third_party/cleanyourtv` from `https://github.com/Gathin23/cleanyourtv.git`
-  at `7205769cf97316c923c5b6f8a9903b5c0edf5a30` (the commit the spec names; upstream main has moved
-  to `1bbf0c9` since). W5's launcher pin must agree with this commit (ARCHITECTURE 6.2).
-- D-W1-9 Fixtures. The Mi TV capture went through `scripts/import-mitv-capture.py`: serials, OEM
-  key, `android_id`, Bluetooth address and name replaced; MAC, private IPv4 and SSID patterns
-  scrubbed (none were present); the capture's `restore.sh` (host names, addresses) not copied.
-  `RedactionTest` keeps it that way. The module card fixtures keep only sources, README, digests
-  and the xmltree dump: APKs are build outputs and the throwaway keystores stay outside git
-  (ARCHITECTURE 6.8), so their digests are reproducible only with those keys.
-- D-W1-10 Fakes are behavioural where it is cheap and matters to other streams: `FakeAdbSigner`
-  signs with a real RSA-2048 key in the adbd format (public key struct, MD5 fingerprint), so W2's
-  fake adbd can verify it; `FakeEngine` applies the 5.9 start contract (refusal order, hash, gate);
-  `FakeHttp` does ETag, Range, If-Range and a host allowlist; `MemorySnapshotStore` stores through
-  `SnapshotCodec`; `FakeCredentialGate` is the test-side `@GateIssuer`. `FakeOpRenderer` is not a
-  renderer: its lines are `fake ...` and must never reach a golden file or a TV.
-- D-W1-11 `Recording` (the store behind `FakeTvSession`) normalises lines by dropping single
-  quotes and collapsing spaces, so recordings keyed by plain commands keep working whatever
-  quoting W3's renderer settles on.
-- D-W1-12 Forge notes: Java in the build container intermittently timed out connecting to
-  GitHub's release asset hosts, which the wrapper download and the wrapper task's URL check use.
-  The 9.7.1 distribution was fetched once with curl, checked against the pinned sha256 and placed
-  in the shared cache; the wrapper keeps `validateDistributionUrl=true` and `retries=2`. The cached
-  `sdkmanager` is old (it warns about SDK XML version 4); the script only accepts licences and AGP
-  downloads the platform and build tools itself.
+- Размещение модуля D-W1-1 соответствует разделу 5 после R0: каждый общий тип и шов находятся в `:core:model` (пакеты `core.model`, `core.session`, `core.discovery`, `core.store`). Отдельного модуля `:core:store` нет: «швы `:core:store`» ряда W1 представляют собой пакет `core.store` внутри `:core:model`, как сказано в разделе 5.13.
+- D-W1-2 Слои в `ModuleRules.kt`: модель 0; спецификация, ops, провод adb, сопряжение adb 1; сеанс adb, зонд, доверие, подделка-adbd 2; планировщик, реестр, резервное копирование 3; двигатель 4; потоки и испытательные приспособления 5; модули Android и e2e 6; интерфейс 7; особенности 8; приложение 9; тест 10. Модуль может зависеть только от меньшего числа. В тестовых конфигурациях может использоваться что угодно (именно так `:testing:fixtures` достигает тестов каждого модуля). Правила 2, 3, 5 и 6 АРХИТЕКТУРЫ 1.3 также проверяются; информацию о строке двигателя см. в RFC-W1-1.
+- D-W1-3 AGP 9 встроенный Kotlin для модулей Android (без плагина `kotlin-android`); кэш конфигурации и кэш сборки; Kotlin компилятор в процессе (ограничение forge на 3 ГБ).
+- D-W1-4 Режим Explicit API выключен. Раздел 5 скопирован дословно и не имеет модификаторов видимости; строгий режим отклонит его, режим предупреждений закроет настоящие предупреждения.
+- D-W1-5 `SnapshotCodec` (принадлежит W1, R0: 15) реализован в `:core:model` с помощью `SnapshotJson` с элементом kotlinx-serialization-json API (без плагина компилятора): компактный JSON, `schema` 1, фиксированный порядок ключей, карты отсортированы по ключу, сортировка наборов, компоненты как `pkg/cls`, наложение как base64, и `contentHash` = sha256 канонических байтов с `"contentHash":""`. `decode` отклоняет другую схему и несовпадающий хэш. Это добавляет сериализацию-json к `:core:model` (АРХИТЕКТУРА 1.2 содержит только ядро ​​сериализации); белый список отражает это.
+- D-W1-6 APK шлюз размера: `checkApkSize<Variant>` на `:app`, 8 МБ (8 388 608 байт) жестко; пробный запуск может понизить его на `-Pcleanyourtv.apkSizeLimitBytes=N`. Выпуск APK пустого дерева составляет 226 415 байт; ворота провалились, как и ожидалось, с лимитом в 100 000. Отладка APK (30 МБ, неминифицированный Compose) не является закрытой.
+- D-W1-7 `:benchmark` имеет файл сборки, но еще не имеет плагина: W9 применяет `com.android.test` и плагин базового профиля. `:adb:pairing` пусто (0,2).
+- D-W1-8 Восходящий субмодуль `third_party/cleanyourtv` с `https://github.com/Gathin23/cleanyourtv.git` на `7205769cf97316c923c5b6f8a9903b5c0edf5a30` (фиксируются имена спецификаций; с тех пор основной восходящий поток переместился на `1bbf0c9`). Контакт запуска W5 должен соответствовать этому коммиту (АРХИТЕКТУРА 6.2).
+- D-W1-9 Светильники. Захват Mi TV прошел через `scripts/import-mitv-capture.py`: заменены серийные номера, ключ OEM, `android_id`, адрес Bluetooth и имя; MAC, шаблоны частного IPv4 и SSID очищены (ни одного не было); `restore.sh` захвата (имена хостов, адреса) не копируются. `RedactionTest` так и остаётся. Фикстуры карты модуля хранят только исходные коды, README, дайджесты и дамп xmltree: APK-файлы являются выходными данными сборки, а одноразовые хранилища ключей остаются за пределами git (АРХИТЕКТУРА 6.8), поэтому их дайджесты воспроизводятся только с этими ключами.
+- Подделки D-W1-10 являются поведенческими, если они дешевы и важны для других потоков: `FakeAdbSigner` подписывает настоящий ключ RSA-2048 в формате adbd (структура открытого ключа, отпечаток MD5), поэтому поддельный adbd W2 может его проверить; `FakeEngine` применяет стартовый контракт 5.9 (порядок отказа, хэш, гейт); `FakeHttp` использует ETag, Range, If-Range и список разрешенных хостов; `MemorySnapshotStore` магазины до `SnapshotCodec`; `FakeCredentialGate` — тестовая сторона `@GateIssuer`. `FakeOpRenderer` не является рендерером: его строки — `fake ...` и никогда не должны достигать золотого файла или телевизора.
+- D-W1-11 `Recording` (хранилище за `FakeTvSession`) нормализует строки, удаляя одинарные кавычки и сжимая пробелы, поэтому записи, заданные простыми командами, продолжают работать независимо от того, на чем останавливается рендерер W3.
+- D-W1-12 Примечания Forge: Java в контейнере сборки периодически истекает тайм-аут подключения к хостам ресурсов выпуска GitHub, которые загружает оболочка и проверяет использование задачи оболочки URL. Дистрибутив 9.7.1 был получен один раз с помощью Curl, проверен на соответствие закрепленному sha256 и помещен в общий кеш; оболочка сохраняет `validateDistributionUrl=true` и `retries=2`. Кэшированный `sdkmanager` старый (он предупреждает о SDK XML версии 4); сценарий принимает только лицензии, а AGP сам загружает платформу и инструменты сборки.
 
-## Edits to the verbatim section 5 text
+## Изменения в дословном тексте раздела 5
 
-The generator copies each section 5 block into its module with a header, the package line, the
-imports it needs and the block body. Edits beyond that, all of them bodies (the preamble says the
-owning stream supplies bodies):
+Генератор копирует каждый блок раздела 5 в свой модуль с заголовком, строкой пакета, необходимым импортом и телом блока. Помимо этого, все изменения относятся к телам (в преамбуле говорится, что поток-владелец предоставляет тела):
 
-- `adb.wire.AdbConnection`: the elided `private constructor(...)` became
-  `private constructor(val features: Set<String>, val maxPayload: Int)` (the two member properties
-  moved into it, same names and types); `open`, `openStream` and `close` got `TODO("W2")` bodies.
-- `core.ops.Protected.isProtected`, `core.spec.DebloatTxtParser.parse`, `DockRanking.pick`,
-  `LauncherConfigCodec.decode`, `encode`, `effective`, `builtInDefaults`: `TODO` bodies naming the
-  owner (W3, W4).
-- `core.store.SnapshotCodec`: bodies delegating to the internal `SnapshotJson` (D-W1-5).
-- `core.model.PackageName`: `init` also admits the literal `android` (RFC-W1-2, ruled 2026-10-19).
-- `core.spec.LauncherConfigDoc` gains `inputAction: String? = null, moduleCards: Boolean? = null`
-  and `EffectiveConfig` gains `inputAction: String, moduleCards: Boolean`, both after the existing
-  parameters and marked `// RFC-W4-1` (accepted 2026-10-19; PRODUCT-SPEC 5.7 carries the RFC).
-- `core.planner.PlanRequest.Setup` gains `config: BlobRef? = null, wallpaper: BlobRef? = null`, after
-  the existing parameters and defaulted so every caller compiles, marked `// RFC-DOCK-1` (applied on
-  setupcfg 2026-10-20, pending Fable review; RFCS.md carries the RFC). PRODUCT-SPEC 5.8 shows the
-  two fields since cardsoptin (RF-CARDS-1 F5).
-- `core.planner.PlanRequest.AddModule` gains `config: BlobRef? = null, wallpaper: BlobRef? = null`,
-  after the existing parameters and defaulted so every caller compiles, marked `// RFC-CARDS-1`
-  (applied on cardsoptin 2026-10-20, Fable approved in RF-CARDS-1; RFCS.md carries the RFC). PRODUCT-SPEC
-  5.8 shows the two fields (RF-CARDS-1 F5).
-- `core.model.Op` gains `CurtainCue(receiver, token, stage, count, total, group, groupCount,
-  groupTotal)` and the enums `CurtainStage` and `CurtainGroup`, marked `// RFC-CURTAIN-1` (applied on
-  curtain 2026-10-20; RFCS.md carries the RFC and the owner's amendment for the group words).
-- `core.trust` gains `interface CurtainPin { fun bundled(): LauncherArtifact }` next to `LauncherPin`,
-  marked `// RFC-CURTAIN-1`.
-- `core.planner.PlanRequest.Setup` gains `curtain: LauncherArtifact? = null` after `wallpaper`, and
-  `core.planner.Choices` gains `curtain: Boolean = true` after `keepDebuggingOn`, both defaulted so
-  every caller compiles and marked `// RFC-CURTAIN-1`; PRODUCT-SPEC 5.8 shows both (RF-CURTAIN-1 F5).
-- `core.flows.SetupIntent` gains `ShowOnTv(on: Boolean)` (the Customise switch "Show the progress on
-  the TV") and `core.model.WizardDraft` (growable) gains `curtain: Boolean = true`, both marked
-  `// RFC-CURTAIN-1`.
-- `core.spec.LauncherConfigDoc` gains `fillDock, animations, advancedEffects, greetingName,
-  reducedMotion, dockTitle, dockRow, reorderButton, showStats, appLibrary, skyIntensity,
-  settingsKeyKeycodes, settingsKeyPanel, festival, festivalUntil, greeting, accentColor` (nullable,
-  defaulted null) and `EffectiveConfig` the same seventeen non-null, defaulted to launcher v2.4.0's
-  `config.xml` values (`accentColor` is `accentColorArgb: Int` there, like `backgroundColorArgb`),
-  after the RFC-W4-1 fields and marked `// RFC-W4-2` (applied on launcher240 2026-10-20, for Opus
-  review; RFCS.md carries the RFC).
-- `core.planner.Choices` gains `wizardWifi: WizardWifi = WizardWifi.UNKNOWN` after `curtain`, with
-  the new `enum class WizardWifi { NOT_OWNER, OWNER, UNKNOWN }`; `core.planner.PlanRequest` gains
-  `UpdateLauncher(launcher: LauncherArtifact)` and `PlanKind` gains `UPDATE_LAUNCHER`, all marked
-  `// RFC-LAUNCHER-1` (applied on launcher240 2026-10-20, for Opus review; RFCS.md carries the RFC).
-  Not frozen, listed for the merge: `core.probe.SavedWifiOwners` (beside `LaunchableApps`),
-  `AdbProber(clock, signed = SIGNED_PACKAGES)`, `SetupDeps.savedWifi`, `HomeScreenIntent.PreviewUpdate`
-  and `UpdateHomeScreen`, `HomeScreenState.updateTo` and `updatePreview`, `SnackKind.HOME_UPDATED`,
-  `CopyKey.STOP_HOME_SETUPWRAITH_WIFI_BODY` and `_PRIMARY`, `TvWriter.write(..., fresh)` and
-  `preview(..., fresh)`.
-  App-design edits made for launcher240 (that folder has no history): PRODUCT-SPEC 5.7 (RFC-W4-2 text,
-  the "built from" sentence), 5.8 (`wizardWifi`, `WizardWifi`, `REBOOT` and `UPDATE_LAUNCHER`,
-  `Reboot` and `UpdateLauncher`), the D36 row (narration and the S3 row) and two new decision rows
-  (D3 and D4, launcher 2.4); SECURITY V1 (the keycode note), 3.1 (`ProbeKind` `signer_of_installed`
-  and `wifi_owners`) and 3.3 (the accessibility restore after `RestartHome`).
-  Not frozen, added after review: `SavedWifiOwners.savedWifi(session): SavedWifi` (replacing the
-  owners set), `AdbProber(..., known)`, `CopyKey.STOP_HOME_SETUPWRAITH_WIFI_UNKNOWN_BODY`,
-  `HomeScreenState.tvSideSettings`.
-- `core.spec.LauncherConfigDoc` gains `launchActions, appLabels, appBanners, inputKeyKeycodes,
-  appKeys, cinematicHome, wallpaperRotationMinutes, wallpaperDim, raceCalendar` (nullable, defaulted
-  null) and `EffectiveConfig` the same nine non-null (the three maps as `Map<String, String>`,
-  `raceCalendar: List<LauncherRace>`), defaulted to launcher v2.5.0's `config.xml` values, after the
-  RFC-W4-2 fields and marked `// RFC-W4-3`; 5.7 gains `data class LauncherRace(round, name, place,
-  sessions)` and `data class LauncherRaceSession(name, start)` (applied on launcher250 2026-10-21, for
-  review; RFCS.md carries the RFC). App-design edits for the lead (not made on the branch):
-  PRODUCT-SPEC 5.7 (an RFC-W4-3 paragraph like RFC-W4-2's, and "built from v2.5.0") and SECURITY V1
-  (the key services sentence in LAUNCHER-250-PLAN section 1).
-  Made on release020 (RF-LAUNCHER-250 F6; the app-design folder has no history): PRODUCT-SPEC 5.7
-  (the RFC-W4-3 paragraph with `LauncherRace` and `LauncherRaceSession`, "built from v2.5.0", the
-  six-columns to four-tiles cut), SECURITY V1 (the key services sentence, ThemeProvider) and 3.3 (the
-  `accessibility_enabled 0` step of the restore and "Stop here" finishing it), LAUNCHER-250-PLAN
-  sections 2 and 5. Not frozen, listed for the record: `core.planner.HomeSwitchRisk`, the `HomeBlock`
-  values `WIZARD_WIFI`, `WIZARD_WIFI_UNKNOWN`, `CASTING` and `BOOT_LOOP` (RF-SAFETY-250),
-  `SetupExtras.doneKept`, `SnackKind.KEPT_TV_INPUT`, `RunLedger.keptTvInputs`,
-  `DefaultEngine.PROTECTED` and `KEPT_TV_INPUT` (RF-LAUNCHER-250 F1), the `:e2e:emulatorTestTheme` task,
-  HomeBlock `WIZARD_STAYS_ON` (RF-SAFETY-250), `AppGraph.versionOf` (the app version from the APK; 0.2.0, versionCode 2).
+- `adb.wire.AdbConnection`: исключенный `private constructor(...)` стал `private constructor(val features: Set<String>, val maxPayload: Int)` (в него переместились два свойства-члена, с теми же именами и типами); `open`, `openStream` и `close` получили тела `TODO("W2")`.
+- `core.ops.Protected.isProtected`, `core.spec.DebloatTxtParser.parse`, `DockRanking.pick`, `LauncherConfigCodec.decode`, `encode`, `effective`, `builtInDefaults`: `TODO` тела, называющие владельца (W3, W4).
+- `core.store.SnapshotCodec`: органы, делегирующие полномочия внутреннему `SnapshotJson` (D-W1-5).
+- `core.model.PackageName`: `init` также допускает буквальный `android` (RFC-W1-2, принято 19 октября 2026 г.).
+- `core.spec.LauncherConfigDoc` усиливает `inputAction: String? = null, moduleCards: Boolean? = null` и `EffectiveConfig` усиливает `inputAction: String, moduleCards: Boolean`, как после существующих параметров, так и с пометкой `// RFC-W4-1` (принято 19 октября 2026 г.; PRODUCT-SPEC 5.7 содержит RFC).
+- `core.planner.PlanRequest.Setup` получает `config: BlobRef? = null, wallpaper: BlobRef? = null` после существующих параметров и по умолчанию, поэтому каждый вызывающий объект компилируется, отмечен `// RFC-DOCK-1` (применяется в setupcfg 2026-10-20, ожидается проверка Fable; RFCS.md содержит RFC). PRODUCT-SPEC 5.8 показывает два поля начиная с cardoptin (RF-CARDS-1 F5).
+- `core.planner.PlanRequest.AddModule` получает `config: BlobRef? = null, wallpaper: BlobRef? = null`, после существующих параметров и по умолчанию, чтобы каждый вызывающий объект компилировался, отмеченный `// RFC-CARDS-1` (применяется к cardoptin 20 октября 2026 г., Fable одобрен в RF-CARDS-1; RFCS.md содержит RFC). PRODUCT-SPEC 5.8 показывает два поля (RF-CARDS-1 F5).
+- `core.model.Op` получает `CurtainCue(receiver, token, stage, count, total, group, groupCount, groupTotal)` и перечисления `CurtainStage` и `CurtainGroup`, отмеченные `// RFC-CURTAIN-1` (применено в конце 20 октября 2026 г.; RFCS.md содержит RFC и поправки владельца для групповых слов).
+- `core.trust` получает `interface CurtainPin { fun bundled(): LauncherArtifact }` рядом с `LauncherPin`, отмеченным `// RFC-CURTAIN-1`.
+- `core.planner.PlanRequest.Setup` получает `curtain: LauncherArtifact? = null` после `wallpaper`, а `core.planner.Choices` получает `curtain: Boolean = true` после `keepDebuggingOn`, оба по умолчанию, поэтому каждый вызывающий компилируется и помечается `// RFC-CURTAIN-1`; В PRODUCT-SPEC 5.8 показаны оба варианта (RF-CURTAIN-1 F5).
+- `core.flows.SetupIntent` получает `ShowOnTv(on: Boolean)` (переключатель настройки «Показать прогресс по телевизору») и `core.model.WizardDraft` (растущий) получает `curtain: Boolean = true`, оба отмечены `// RFC-CURTAIN-1`.
+- `core.spec.LauncherConfigDoc` получает `fillDock, animations, advancedEffects, greetingName, reducedMotion, dockTitle, dockRow, reorderButton, showStats, appLibrary, skyIntensity, settingsKeyKeycodes, settingsKeyPanel, festival, festivalUntil, greeting, accentColor` (обнуляемый, по умолчанию нулевой) и `EffectiveConfig` те же семнадцать ненулевых, по умолчанию используются значения `config.xml` программы запуска v2.4.0 (`accentColor` там `accentColorArgb: Int`, как `backgroundColorArgb`), после полей RFC-W4-1 и отмечены `// RFC-W4-2` (применено на launcher240 20 октября 2026 г., для проверки Opus; RFCS.md содержит RFC).
+- `core.planner.Choices` получает `wizardWifi: WizardWifi = WizardWifi.UNKNOWN` после `curtain` с новым `enum class WizardWifi { NOT_OWNER, OWNER, UNKNOWN }`; `core.planner.PlanRequest` усиления `UpdateLauncher(launcher: LauncherArtifact)` и `PlanKind` усиления `UPDATE_LAUNCHER`, все отмечены `// RFC-LAUNCHER-1` (применено на Launcher240 20 октября 2026 г., для проверки Opus; RFCS.md содержит RFC). Не заморожены, внесены в список для слияния: `core.probe.SavedWifiOwners` (кроме `LaunchableApps`), `AdbProber(clock, signed = SIGNED_PACKAGES)`, `SetupDeps.savedWifi`, `HomeScreenIntent.PreviewUpdate` и `UpdateHomeScreen`, `HomeScreenState.updateTo` и `updatePreview`, `SnackKind.HOME_UPDATED`, `CopyKey.STOP_HOME_SETUPWRAITH_WIFI_BODY` и `_PRIMARY`, `TvWriter.write(..., fresh)` и `preview(..., fresh)`. Изменения в дизайне приложения, внесенные для launcher240 (эта папка не имеет истории): PRODUCT-SPEC 5.7 (текст RFC-W4-2, предложение «построено из»), 5.8 (`wizardWifi`, `WizardWifi`, `REBOOT` и `UPDATE_LAUNCHER`, `Reboot` и `UpdateLauncher`), строка D36. (повествование и строка S3) и две новые строки решений (D3 и D4, лаунчер 2.4); БЕЗОПАСНОСТЬ V1 (примечание к коду ключа), 3.1 (`ProbeKind` `signer_of_installed` и `wifi_owners`) и 3.3 (восстановление доступности после `RestartHome`). Не заморожено, добавлено после проверки: `SavedWifiOwners.savedWifi(session): SavedWifi` (замена набора владельцев), `AdbProber(..., known)`, `CopyKey.STOP_HOME_SETUPWRAITH_WIFI_UNKNOWN_BODY`, `HomeScreenState.tvSideSettings`.
+- `core.spec.LauncherConfigDoc` получает `launchActions, appLabels, appBanners, inputKeyKeycodes, appKeys, cinematicHome, wallpaperRotationMinutes, wallpaperDim, raceCalendar` (обнуляемый, по умолчанию нулевой) и `EffectiveConfig` те же девять ненулевых (три карты, как `Map<String, String>`, `raceCalendar: List<LauncherRace>`), по умолчанию используются значения `config.xml` программы запуска v2.5.0, после полей RFC-W4-2 и отмеченные `// RFC-W4-3`; 5.7 усиливает `data class LauncherRace(round, name, place, sessions)` и `data class LauncherRaceSession(name, start)` (применяется на launcher250 21 октября 2026 г., для проверки; RFCS.md содержит RFC). Изменения в дизайне приложения для руководителя (не внесенные в ветку): PRODUCT-SPEC 5.7 (абзац RFC-W4-3, подобный RFC-W4-2, и «построенный на основе v2.5.0») и SECURITY V1 (предложение о ключевых службах в разделе 1 LAUNCHER-250-PLAN). Сделано в выпуске 020 (RF-LAUNCHER-250 F6; папка дизайна приложения не имеет истории): PRODUCT-SPEC 5.7 (абзац RFC-W4-3 с `LauncherRace` и `LauncherRaceSession`, «построен на основе v2.5.0», шесть столбцов сокращены до четырех плиток), SECURITY V1 (предложение о ключевых службах, ThemeProvider) и 3.3 ( `accessibility_enabled 0` шаг восстановления и завершение «Остановиться здесь»), разделы 2 и 5 LAUNCHER-250-PLAN. Не заморожены, указаны для записи: `core.planner.HomeSwitchRisk`, значения `HomeBlock` `WIZARD_WIFI`, `WIZARD_WIFI_UNKNOWN`, `CASTING` и `BOOT_LOOP` (RF-SAFETY-250), `SetupExtras.doneKept`, `SnackKind.KEPT_TV_INPUT`, `RunLedger.keptTvInputs`, `DefaultEngine.PROTECTED` и `KEPT_TV_INPUT` (RF-LAUNCHER-250 F1), задание `:e2e:emulatorTestTheme`, HomeBlock `WIZARD_STAYS_ON` (RF-SAFETY-250), `AppGraph.versionOf` (версия приложения из APK; 0.2.0, код версии 2).
 
-Added because the section 5 prose names it: `core.probe.ProbeException(stage, detail)` (R0: 7).
+Добавлено, потому что в разделе 5 оно названо: `core.probe.ProbeException(stage, detail)` (R0: 7).
 
-## RFCs for the Fable R0 gate
+## RFC для шлюза Fable R0
 
-- RFC-W1-1 `:core:engine` must depend on `:core:planner`. `Engine.start(plan: Plan, ...)`,
-  `RunState.*.plan: Plan`, `RunState.Finished.skipped: List<Step>` and
-  `RunState.AwaitingConfirm.section: GuardedSection` all name planner types, while R0's notes put
-  engine and planner in the same layer ("the executor (same layer as the planner)"), and same-layer
-  edges are forbidden. Smallest fix, applied: the engine sits one layer above the planner in
-  `ModuleRules`; no type moves and the planner never sees the engine. Alternative if Fable prefers
-  the layers as drawn: move `Plan`, `Step`, `GuardedSection`, `PlanSummary`, `GroupSummary`,
-  `RowSummary` and `PlanKind` into `:core:model`. Affects W3 only.
-- RFC-W1-2 `PACKAGE_RE` requires at least one dot, so the framework package `android` (on every
-  TV; 1 of the 107 packages in the Mi TV capture) cannot be a `PackageName`. A snapshot cannot
-  record it and `Protected` cannot name it. Nothing writes to it, so 0.1 is safe either way;
-  `Samples.miTvPackages()` drops it and says why. Proposal: keep the grammar and document that the
-  probe skips `android` (it is protected by definition), or admit the single literal `android` in
-  `PackageName.init`. Affects W3 (denylist data) and W4 (packages parser).
-- RFC-W1-3 compileSdk 37 instead of D10's 36. The Compose BOM pinned by D34 (2026.09.00, Compose
-  1.12.1) declares in its AAR metadata that consumers must compile against API 37; with 36 every
-  Compose module fails `checkDebugAarMetadata`. ARCHITECTURE 7.4 already says "move to 37 when
-  final" and API 37 is final. Applied: compileSdk 37, targetSdk stays 36, minSdk 28, so runtime
-  behaviour and D10's intent are unchanged. Alternative: an older BOM (Compose 1.11) and stay on 36.
-  Affects W7, W8, W9 (the `aapt2 dump badging` assertion still reads `targetSdkVersion 36`).
-- RFC-W1-4 (documentation only) ARCHITECTURE 1.2 lists `:adb:wire -> (stdlib, okio)`, but the
-  frozen 5.3 signatures take `Endpoint`, `Sha256` and `ShellLine` from `:core:model`, so the wire
-  module depends on `:core:model` (layer 0, depends on nothing of ours, so no cycle is possible).
-  Likewise `:core:model` gains serialization-json for `SnapshotCodec` (D-W1-5). Proposal: update
-  the ARCHITECTURE 1.2 table; no code change.
+- RFC-W1-1 `:core:engine` должен зависеть от `:core:planner`. `Engine.start(plan: Plan, ...)`, `RunState.*.plan: Plan`, `RunState.Finished.skipped: List<Step>` и `RunState.AwaitingConfirm.section: GuardedSection` все называют типы планировщика, в то время как примечания R0 помещают движок и планировщик в один и тот же слой («исполнитель (тот же уровень, что и планировщик)»), а края одного слоя запрещены. Наименьшее исправление: движок располагается на один уровень выше планировщика в `ModuleRules`; ни один тип не движется, и планировщик никогда не видит двигатель. Альтернативный вариант, если Fable предпочитает нарисованные слои: переместите `Plan`, `Step`, `GuardedSection`, `PlanSummary`, `GroupSummary`, `RowSummary` и `PlanKind` в `:core:model`. Влияет только на W3.
+- В RFC-W1-2 `PACKAGE_RE` требуется хотя бы одна точка, поэтому пакет фреймворка `android` (на каждом телевизоре; 1 из 107 пакетов в захвате Mi TV) не может быть `PackageName`. Снимок не может его записать, а `Protected` не может дать ему имя. В него ничего не записывается, поэтому 0.1 в любом случае безопасен; `Samples.miTvPackages()` бросает это и говорит, почему. Предложение: сохраните грамматику и задокументируйте, что зонд пропускает `android` (он защищен по определению), или допустите единственный литерал `android` в `PackageName.init`. Влияет на W3 (данные списка запрещенных объектов) и W4 (анализатор пакетов).
+- RFC-W1-3 компилируетSdk 37 вместо 36 D10. Compose BOM, закрепленный D34 (2026.09.00, Compose 1.12.1), в своих метаданных AAR объявляет, что потребители должны компилировать с API 37; с 36 каждый модуль Compose выходит из строя `checkDebugAarMetadata`. В АРХИТЕКТУРЕ 7.4 уже сказано «перейдите к 37, когда оно будет окончательным», а API 37 является окончательным. Применено: compileSdk 37, targetSdk остается 36, minSdk 28, поэтому поведение во время выполнения и намерения D10 не изменились. Альтернатива: более старая спецификация (Compose 1.11) и оставить номер 36. Влияет на W7, W8, W9 (утверждение `aapt2 dump badging` по-прежнему читается как `targetSdkVersion 36`).
+- RFC-W1-4 (только документация) АРХИТЕКТУРА 1.2 перечисляет `:adb:wire -> (stdlib, okio)`, но замороженные подписи 5.3 берут `Endpoint`, `Sha256` и `ShellLine` из `:core:model`, поэтому проводной модуль зависит от `:core:model` (уровень 0 не зависит ни от чего из нашего, поэтому цикл невозможен). Аналогично `:core:model` получает сериализацию-json для `SnapshotCodec` (D-W1-5). Предложение: обновить таблицу АРХИТЕКТУРА 1.2; без изменения кода.
 
-## Open for other streams
+## Открыт для других потоков
 
-- Each new third-party dependency needs a line in `ModuleRules.allowedExternal` (W1 reviews it in
-  the same PR). okio (`:adb:wire`), bcprov (`:core:trust`, `:android:platform`) and the test
-  libraries are already listed.
-- Roborazzi and baseline profile plugins are catalogued but not wired into build-logic (W7, W9).
-- `gradle/verification-metadata.xml` (dependency verification) is not generated yet; `pr.yml`
-  lists it as a later job (W9). Generating it now would freeze the dependency set on day 1.
-- The `Plan` JSON codec (R0 "deliberately left open") will be the third `@RawShell` opt-in; W3's
-  single-call-site lint must allow it.
+- Для каждой новой сторонней зависимости требуется строка в `ModuleRules.allowedExternal` (W1 рассматривает ее в том же PR). okio (`:adb:wire`), bcprov (`:core:trust`, `:android:platform`) и тестовые библиотеки уже перечислены.
+- Плагины Roborazzi и базового профиля каталогизированы, но не подключены к логике сборки (W7, W9).
+- `gradle/verification-metadata.xml` (проверка зависимости) еще не сгенерирована; `pr.yml` указывает на более позднюю работу (W9). Создание его сейчас заморозит зависимость, установленную в первый день.
+- Кодек `Plan` JSON (R0 «намеренно оставлен открытым») будет третьим включенным кодеком `@RawShell`; Проверка W3 с одним сайтом вызова должна это разрешать.
 
-## Rulings (main loop, 2026-10-19)
+## Постановления (основной цикл, 19 октября 2026 г.)
 
-- RFC-W1-1 accepted: `:core:engine` sits one layer above `:core:planner`; the engine executes plans,
-  so the edge is natural. Plan types stay in `:core:planner`.
-- RFC-W1-2: allow the single literal `android` in `PackageName` in addition to `PACKAGE_RE`, so the
-  probe reports the framework package faithfully. It is on the hard-coded protected list, so no
-  op can ever target it; W3 adds a test that proves the planner and the renderer refuse it.
-  Applied on main (x0, T2): `PackageName.init` admits `android` by name, `Samples.miTvPackages()`
-  keeps all 107 packages. Follow-ups: W4 (M1 step 4, done in the same change since W4 is on main)
-  the probe no longer skips `android` (D-W4-22) and `AdbProberTest` expects 107 packages; W3 (M4
-  step 2) unboxes the literal in `PlannerTest.kt:327`, `FrameworkPackageTest` and
-  `WatchdogAndProtectedTest.kt:124`, keeps the test that the planner and the renderer refuse it,
-  and rebases onto the fixtures change (107 packages, `android` among them).
-- RFC-W1-3 accepted: compileSdk 37, targetSdk 36, minSdk 28. D10 reads "target 36, compile 37".
-- RFC-W1-4 accepted: ARCHITECTURE 1.2 gains `:adb:wire -> :core:model` and serialization-json in
-  `:core:model`.
-- Forge has about 7 GB free beside its model server, so `build-on-forge.sh` takes a host-wide
-  `flock` and builds run one at a time. Streams should batch their checks rather than build
-  after every small edit.
+- Принят RFC-W1-1: `:core:engine` находится на один уровень выше `:core:planner`; двигатель выполняет планы, поэтому преимущество естественно. Типы планов остаются в `:core:planner`.
+- RFC-W1-2: разрешить одиночный литерал `android` в `PackageName` в дополнение к `PACKAGE_RE`, чтобы зонд точно сообщал о пакете платформы. Он находится в жестко запрограммированном защищенном списке, поэтому ни одна операция не сможет его атаковать; W3 добавляет тест, который доказывает, что планировщик и рендерер отказываются от него. Применяется к основному (x0, T2): `PackageName.init` допускает `android` по имени, `Samples.miTvPackages()` сохраняет все 107 пакетов. Последующие действия: W4 (шаг 4 M1, выполняется с тем же изменением, поскольку W4 находится в основном режиме) зонд больше не пропускает `android` (D-W4-22) и `AdbProberTest` ожидает 107 пакетов; W3 (M4, шаг 2) распаковывает литерал в `PlannerTest.kt:327`, `FrameworkPackageTest` и `WatchdogAndProtectedTest.kt:124`, сохраняет тест, который планировщик и рендерер отказываются от него, и выполняет перебазирование на изменение фикстур (107 пакетов, `android` среди них).
+- Принят RFC-W1-3: compileSdk 37, targetSdk 36, minSdk 28. D10 читается как «цель 36, компиляция 37».
+- RFC-W1-4 принят: АРХИТЕКТУРА 1.2 получает `:adb:wire -> :core:model` и сериализацию-json в `:core:model`.
+- Помимо модельного сервера у Forge есть около 7 ГБ свободного пространства, поэтому `build-on-forge.sh` берет `flock` на уровне всего хоста и запускает сборки по одной. Потоки должны выполнять проверки пакетно, а не создаваться после каждого небольшого редактирования.
 
-## Integration follow-ups (main loop)
+## Последующие действия по интеграции (основной цикл)
 
-- I2 blocker from R5 of W6 (M1): the laptop restore scripts must undo to the earliest recorded
-  state of each item, the same way `DefaultPlanner.undoEverything` does, from one shared helper,
-  so no ordering can leave a TV without a home screen. Do this once W3 merges. Also rerun
-  `RestoreShellTest` with W3's real renderer (M2).
-- RFC-W4-1 accepted: `LauncherConfigDoc` and `EffectiveConfig` gain `inputAction` and
-  `moduleCards` (upstream main 1bbf0c9 keys). Applied on main (x0, T3): `LauncherConfigExtras`
-  is deleted.
-- From R5 of W5, open Lows to close before I4: F5 (index high-water marks lost with the cache),
-  F6 (revocation in a fetched keys file not learned when the fetched index fails), F7 (Android 9
-  signer fallback on rotated module keys, verify on the emulator matrix).
-- Per-branch R5 reviews live in `reviews/R5-<stream>.md` after merge.
-- From R5 of W4 (merged after fixes): O1 probe SCREENSHOT batches mkdir and screencap, and
-  `installedSha256` uses a pipeline; decide at R1 to split or record an exception to D40. O2
-  classify install refusal codes at I1 from real captures. O3 setupwraith overrides curated
-  takeover quirks (rca-ai-pont, tcl-65c725), O4 sony BRAVIA_ATV2 model vs device (product call),
-  O5 the Xiaomi sure set disables PatchWall: R3 must verify `Protected` covers the current HOME.
-- RFCs from streams live in `docs/rfcs/<stream>.md` after merge.
-- From R5 of W8 (merge after fixes, fixed on w8). RFC rulings: RFC-W8-1 change (add
-  `SetupIntent.StopAction(action)` and `SetupIntent.RejectIdentity`, keep `back(): Boolean`),
-  RFC-W8-2 accept with the rule that nothing gating a write lives only in `SetupExtras`, RFC-W8-3
-  accept, RFC-W8-4 accept for 0.1 but never cache the app-level pass, RFC-W8-5 accept (W3 adds
-  `PlanRequest.Reboot` / `PlanKind.REBOOT`, journaled, not gated), RFC-W8-6 accept (manual card
-  answer buttons; `Prober.cardAnswer` in 0.2), RFC-W8-7 accept (D16 gains USE_BIOMETRIC; W9's
-  aapt2 check lists it). Open, to fix at the W7 swap (T8): O1 obscured-touch filtering only on
-  confirming buttons, with a hint when a touch is dropped. Open, at the W3 merge: O2 a Manage
-  write paused by a lost connection leaves its run open. Lows O3 to O13 are in reviews/R5-W8.md
-  after merge; O11 adds the GitHub Pages host to the network security config before I4.
-- From the W2 report: RFC-W2-1 (`:adb:session` opts in to `@RawShell` once for five constant lines)
-  must be on W3's single-call-site lint allowlist at the W3 merge; RFC-W2-2 and RFC-W2-3 go to the
-  Fable R2 gate.
-- Fable R2 of W2: PASS WITH FIXES (merged). RFC-W2-1, RFC-W2-2 and RFC-W2-3 approved. Owner lows:
-  a pump idle-read timeout or SO_TIMEOUT for a header-then-stall peer, `SecretBox.open` length
-  bound `>=`, keep the CI 10-minute fuzz with the seed printed. I1 device checks: reviews/R2-W2.md.
-- Fable R1 of W3: PASS WITH FIXES. Required before I3: R-1 (watchdog vs the 120 s window) and R-2
-  (step R from the journal); R-3 and lows in progress on w3. Rulings: probe SCREENSHOT batching and
-  `installedSha256` accepted as recorded exceptions to D40.
+- Блокировщик I2 из R5 из W6 (M1): сценарии восстановления ноутбука должны отменять самое раннее записанное состояние каждого элемента, так же, как это делает `DefaultPlanner.undoEverything`, из одного общего помощника, поэтому никакой заказ не может оставить телевизор без главного экрана. Сделайте это после слияния W3. Также повторно запустите `RestoreShellTest` с реальным рендерером W3 (M2).
+- Принят RFC-W4-1: `LauncherConfigDoc` и `EffectiveConfig` усиление `inputAction` и `moduleCards` (основные ключи 1bbf0c9 восходящего потока). Применено к основному (x0, T3): `LauncherConfigExtras` удалено.
+- От R5 из W5 откройте минимумы, чтобы закрыться до I4: F5 (верхние отметки индекса потеряны вместе с кешем), F6 (отзыв в извлеченном файле ключей не запоминается при сбое извлеченного индекса), F7 (Android 9 резервный вариант подписывающего лица на повернутых ключах модуля, проверьте на матрице эмулятора).
+- Отзывы R5 для каждой ветки сохраняются через `reviews/R5-<stream>.md` после слияния.
+- Из R5 W4 (объединено после исправлений): O1 проверяет SCREENSHOT пакетами mkdir и screencap, а `installedSha256` использует конвейер; на маршрутизаторе R1 решите разделить или записать исключение в D40. O2 классифицирует коды отказа установки на I1 от реальных записей. O3 setupwraith отменяет кураторские особенности поглощения (rca-ai-pont, tcl-65c725), O4 модель Sony BRAVIA_ATV2 в сравнении с устройством (вызов продукта), O5 гарантированный набор Xiaomi отключает PatchWall: R3 должен убедиться, что `Protected` охватывает текущий HOME.
+- RFC из потоков живут в `docs/rfcs/<stream>.md` после слияния.
+- Из R5 W8 (слияние после исправлений, исправленных на w8). Постановления RFC: изменение RFC-W8-1 (добавьте `SetupIntent.StopAction(action)` и `SetupIntent.RejectIdentity`, сохраните `back(): Boolean`), RFC-W8-2 принимается с правилом, согласно которому ничто, ограничивающее запись, не живет только в `SetupExtras`, RFC-W8-3 принимается, RFC-W8-4 принимается для 0.1, но никогда не кэширует проход уровня приложения, RFC-W8-5 принимается (добавляется W3 `PlanRequest.Reboot` / `PlanKind.REBOOT`, журналируется, не закрыто), RFC-W8-6 принимается (кнопки ручного ответа по карте; `Prober.cardAnswer` в 0.2), RFC-W8-7 принимается (D16 получает USE_BIOMETRIC; это указано в контрольном списке aapt2 W9). Открыто, для исправления при переключении W7 (T8): O1 фильтрация скрытого касания только на кнопках подтверждения, с подсказкой при сбросе касания. Открыто при слиянии W3: O2 запись управления, приостановленная из-за потери соединения, оставляет ее выполнение открытым. Минимумы от O3 до O13 указаны в обзорах/R5-W8.md после слияния; O11 добавляет хост GitHub Pages в конфигурацию сетевой безопасности перед I4.
+- Из отчета W2: RFC-W2-1 (`:adb:session` соглашается на `@RawShell` один раз для пяти постоянных строк) должен быть в списке разрешений для проверки одного сайта W3 при слиянии W3; RFC-W2-2 и RFC-W2-3 идут к шлюзу Fable R2.
+- Fable R2 из W2: ПРОХОД С ИСПРАВЛЕНИЯМИ (объединено). Утверждены RFC-W2-1, RFC-W2-2 и RFC-W2-3. Минимальные требования владельца: тайм-аут чтения простоя насоса или SO_TIMEOUT для однорангового узла с заголовком и остановкой, `SecretBox.open` с ограничением длины `>=`, сохранять 10-минутный фазз CI с напечатанным начальным числом. Проверка устройства I1: отзывы/R2-W2.md.
+- Fable R1 из W3: ПРОХОД С ИСПРАВЛЕНИЯМИ. Перед I3 требуются: R-1 (сторожевой таймер против окна 120 с) и R-2 (шаг R из журнала); R-3 и минимумы на w3. Постановление: проверить пакетную обработку SCREENSHOT и `installedSha256` принять как зарегистрированное исключение из D40.

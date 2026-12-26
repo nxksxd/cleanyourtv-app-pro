@@ -1,562 +1,131 @@
-# RFCs from the dockrows workstream
+# RFC из рабочего процесса Dockrows
 
-## RFC-DOCK-1: the Setup plan should push the dock and the look (applied; Fable APPROVE WITH FOLLOW-UPS, reviews/RF-DOCK-1.md)
+## RFC-DOCK-1: план установки должен подтолкнуть док и внешний вид (применено; Fable APPROVE AND FOLLOW-UPS, обзоры/RF-DOCK-1.md)
 
-What: `DefaultPlanner.setup` uses `Choices.dock` only for `PlanSummary.dock` (the names on S3 and the
-check screen) and never uses `Choices.theme`; the Setup plan has no config.json step at all (the
-emulator plan in `WhatWeFoundMatchesThePlanTest.emulatorCapture` is nine steps, none of them a
-push). So the dock and look picked in the wizard, rows included, never reach the TV: the launcher
-starts on its built-in dock (Netflix, Prime Video, YouTube, Hotstar), and only a later change on
-Manage (M2, an ApplyTheme plan) writes config.json. S3 says "Home screen: Netflix, YouTube, ..."
-and the check screen "with ... along the bottom", which is only true when the built-in dock
-happens to match. `SetupMachine.showDone` already looks for the run's config.json push (D15, R5 F10)
-and finds none. Why it is not fixed here: the planner is pure and takes blobs as `BlobRef`, and
-`PlanRequest.Setup(resolution, choices, launcher, level)` is frozen (section 5.8), so the encoded
-config cannot reach the Setup plan without an interface change. Smallest change: add
-`val config: BlobRef? = null` (and `wallpaper: BlobRef? = null`) to `PlanRequest.Setup`, defaulted so
-every caller compiles; `SetupMachine.replan` encodes `DockLayers.applyTo(theme?.doc ?: LauncherConfigDoc(), dock)`
-into the BlobStore like `HomeScreenMachine.apply` does, and `DefaultPlanner.setup` appends
-`configTransport.writePlanSteps(config, wallpaper)` after the takeover section (group "theme"), so
-S3's commands list and the plan hash include it. Affected: W3 (planner), W8 (SetupMachine, Done
-records the digest it already looks for), W1 (fakes). Alternative without an interface change: run
-an ApplyTheme plan after Done, which the person would not see in S3's "Show commands"; not
-recommended (plan honesty).
+Что: `DefaultPlanner.setup` использует `Choices.dock` только для `PlanSummary.dock` (имена на S3 и экране проверки) и никогда не использует `Choices.theme`; план установки вообще не содержит шага config.json (план эмулятора в `WhatWeFoundMatchesThePlanTest.emulatorCapture` состоит из девяти шагов, ни один из которых не требует принудительного нажатия). Таким образом, док и внешний вид, выбранные в мастере, включая строки, никогда не достигают телевизора: программа запуска запускается на встроенной доке (Netflix, Prime Video, YouTube, Hotstar), и только позднее изменение в «Управлении» (M2, план ApplyTheme) записывает config.json. S3 говорит: «Главный экран: Netflix, YouTube, ...» и экран проверки «с ... вдоль нижней части», что верно только в том случае, если встроенная док совпадает. `SetupMachine.showDone` уже ищет push-уведомление config.json (D15, R5 F10) и не находит ничего. Почему здесь не исправлено: планировщик чистый и принимает блобы как `BlobRef`, а `PlanRequest.Setup(resolution, choices, launcher, level)` заморожен (раздел 5.8), поэтому закодированный конфиг не может попасть в план установки без изменения интерфейса. Наименьшее изменение: добавьте `val config: BlobRef? = null` (и `wallpaper: BlobRef? = null`) к `PlanRequest.Setup`, по умолчанию, чтобы каждый вызывающий код компилировался; `SetupMachine.replan` кодирует `DockLayers.applyTo(theme?.doc ?: LauncherConfigDoc(), dock)` в BlobStore, как это делает `HomeScreenMachine.apply`, а `DefaultPlanner.setup` добавляет `configTransport.writePlanSteps(config, wallpaper)` после раздела захвата (групповой «темы»), поэтому список команд S3 и хеш плана включают его. Затронуто: W3 (планировщик), W8 (SetupMachine, Done записывает дайджест, который уже ищет), W1 (подделки). Альтернатива без изменения интерфейса: запустить план ApplyTheme после Done, который человек не увидит в «Показать команды» S3; не рекомендуется (планируйте честность).
 
-Applied (setupcfg, 2026-10-20, pending Fable review): `PlanRequest.Setup` gains `config: BlobRef? = null`
-and `wallpaper: BlobRef? = null` after its four parameters (DECISIONS-W1 lists the edit).
-`SetupMachine.replan` builds both with `Look.encode`, the helper `HomeScreenMachine.apply` now uses
-too, whenever the switch is possible; `SetupDeps` gains `blobs` (and `encoder`, defaulted). In
-`DefaultPlanner.setup` the transport's steps (group "theme") come after the launcher install and
-before the guarded home screen switch, only when the switch is chosen and the launcher is on the TV
-or installed by the plan; ApplyTheme and Setup share one private function for the steps, their
-priors and narration. Two choices to review: (1) the steps sit before the section rather than after
-it, so the check screen's "with ... along the bottom" is what the TV shows when the person is asked,
-nothing is added to the watchdog's window, and a failed push happens while the TV's own home screen
-is still in charge; (2) in Setup the pushes CONTINUE on failure (ApplyTheme keeps
-STOP_AND_ROLLBACK): outside a section STOP_AND_ROLLBACK pauses the run, and the Setup stop card's
-way back is undoing the whole run for a cosmetic step that Manage can send again. On a fresh or
-replaced launcher both pushes record `present = false`, so Undo everything and the laptop restore
-scripts delete them again; the laptop scripts also delete a wallpaper whose first record is that
-removal when a later look pushed one.
+Применено (setupcfg, 20 октября 2026 г., ожидается проверка Fable): `PlanRequest.Setup` получает `config: BlobRef? = null` и `wallpaper: BlobRef? = null` после своих четырех параметров (DECISIONS-W1 перечисляет изменения). `SetupMachine.replan` строит оба с помощью `Look.encode`, помощник `HomeScreenMachine.apply` теперь тоже использует, когда переключение возможно; `SetupDeps` прибавляет `blobs` (и `encoder` при дефолте). В `DefaultPlanner.setup` шаги транспорта (группа «тема») идут после установки программы запуска и до переключения защищенного главного экрана, только когда переключатель выбран и программа запуска находится на телевизоре или установлена ​​по плану; ApplyTheme и Setup используют одну частную функцию для шагов, их предшествующих действий и описания. Два варианта проверки: (1) шаги располагаются перед разделом, а не после него, поэтому экран проверки «с… внизу» — это то, что телевизор показывает, когда человека спрашивают, в окно сторожевого таймера ничего не добавляется, и неудачное нажатие происходит, пока главный экран телевизора все еще отвечает; (2) в программе установки нажатие CONTINUE в случае сбоя (ApplyTheme сохраняет STOP_AND_ROLLBACK): за пределами раздела STOP_AND_ROLLBACK приостанавливает выполнение, а обратный путь карты остановки установки отменяет весь запуск для косметического шага, который Manage может отправить снова. На свежем или замененном лаунчере оба нажимают запись `present = false`, поэтому Отмените все и скрипты восстановления ноутбука удалят их снова; сценарии ноутбука также удаляют обои, первая запись которых - это удаление, когда более поздний просмотр нажал их.
 
-## RFC-CURTAIN-1: the TV curtain (applied on curtain; APPROVE WITH FOLLOW-UPS, reviews/RF-CURTAIN-1.md)
+## RFC-CURTAIN-1: ТВ-занавеска (применяется на шторе; УТВЕРЖДАЕМ С ПОСЛЕДУЮЩИМИ ДАННЫМИ, отзывы/RF-CURTAIN-1.md)
 
-What: a bundled, pinned TV app (`tv.cleanyour.curtain`, new module `:tv:curtain`, signed with the
-launcher key K1) that the Setup plan installs after the engine's restore point, cues once per
-narration stage, and uninstalls as its last step, so the TV shows the approved Lantern animation
-while the phone works. Full plan: `app-design/CURTAIN-PLAN.md`. Interface changes, each binding
-under section 5: (1) `:core:model` 5.2: `enum class CurtainStage { SCAN, RESTORE_SAVED, OFF,
-GROUP_DONE, INSTALL, INSTALLED, FINALE }` and `data class Op.CurtainCue(receiver: Component,
-token: RunToken, stage: CurtainStage, count: Int, total: Int)`, rendered by `ShellRenderer` as one
-fixed `am broadcast` argv (component, constant action, token, stage name, count, total; no free
-text), `Privilege.PROFILE_STEP`, no verify, `inverse` null, `UndoOrder.target` null; JSON tag
-`curtain_cue` in `OpJson` and `ChangeJson`. (2) `:core:planner` 5.8: `PlanRequest.Setup` gains
-`curtain: LauncherArtifact? = null`; `Choices` gains `curtain: Boolean = true`; group id `curtain`;
-every curtain step `CONTINUE`; `Uninstall(curtain)` also planned first by Leftovers and DebugOff
-when the package is present. (3) `:core:trust`: `PinnedCurtain`, `interface CurtainPin { fun
-bundled(): LauncherArtifact }`, `BundledCurtainPin`, `verifyCurtainPin` before `:android:platform`
-`preBuild`. (4) `:core:engine`: a step with a blank narration is silent (not listed on the Working
-screen, not counted in the percent). (5) `build-logic` `ModuleRules`: layer entry `:tv:curtain` at
-10 with no edges in or out and an empty external allowlist; a size gate entry at 256 KB. (6)
-`WizardDraft.curtain: Boolean = true` (growable, listed for completeness). Why: the approved design
-needs a TV-side renderer fed by typed cues; the existing verbs cover install, start and uninstall,
-only the cue is new. Affected: W1 (model, fakes, build-logic), W3 (ops, planner, engine), W5
-(trust, bundled asset), W6 (ChangeJson, RestoreCommands branches), W8 (flows, Customise switch),
-W9 (forge build script, e2e). Smallest alternative: no new op, cues as `PushAsset` of a one-line
-file polled by the curtain; rejected because a push per stage costs a sync round trip, shows as a
-sync line with a hash in Show commands, and leaves files to clean. Ordering: applied on `main` after
-RFC-DOCK-1 (`setupcfg`) merges; the FINALE cue goes before whichever step starts the launcher first.
+Что: встроенное закрепленное телевизионное приложение (`tv.cleanyour.curtain`, новый модуль `:tv:curtain`, подписанный с помощью ключа запуска K1), которое план установки устанавливает после точки восстановления движка, подает сигнал один раз на этапе повествования и удаляет на последнем этапе, поэтому на телевизоре отображается утвержденная анимация фонаря, пока телефон работает. Полный план: `app-design/CURTAIN-PLAN.md`. Изменения в интерфейсе, каждая привязка согласно разделу 5: (1) `:core:model` 5.2: `enum class CurtainStage { SCAN, RESTORE_SAVED, OFF, GROUP_DONE, INSTALL, INSTALLED, FINALE }` и `data class Op.CurtainCue(receiver: Component, token: RunToken, stage: CurtainStage, count: Int, total: Int)`, визуализируются `ShellRenderer` как один фиксированный `am broadcast` argv (компонент, постоянное действие, токен, сценическое имя, количество, итог; нет свободного текста), `Privilege.PROFILE_STEP`, без проверки, `inverse` ноль, `UndoOrder.target` ноль; JSON отметьте `curtain_cue` в `OpJson` и `ChangeJson`. (2) `:core:planner` 5.8: `PlanRequest.Setup` прирост `curtain: LauncherArtifact? = null`; `Choices` прибавляет `curtain: Boolean = true`; идентификатор группы `curtain`; каждый шаг занавески `CONTINUE`; `Uninstall(curtain)` также планируется в первую очередь с помощью Leftovers и DebugOff, когда пакет присутствует. (3) `:core:trust`: `PinnedCurtain`, `interface CurtainPin { fun bundled(): LauncherArtifact }`, `BundledCurtainPin`, `verifyCurtainPin` перед `:android:platform` `preBuild`. (4) `:core:engine`: шаг с пустым повествованием без звука (не отображается на рабочем экране, не учитывается в процентах). (5) `build-logic` `ModuleRules`: запись слоя `:tv:curtain` в 10 без краев внутри и снаружи и с пустым внешним списком разрешений; размер записи шлюза составляет 256 КБ. (6) `WizardDraft.curtain: Boolean = true` (растущие, перечислены для полноты). Почему: одобренный дизайн нуждается в телевизионном рендерере, питаемом типизированными репликами; существующие глаголы охватывают установку, запуск и удаление, только реплика новая. Затронуто: W1 (модель, подделки, логика сборки), W3 (операции, планировщик, механизм), W5 (доверие, связанный актив), W6 (ветки ChangeJson, RestoreCommands), W8 (потоки, переключатель настройки), W9 (скрипт сборки forge, e2e). Наименьшая альтернатива: нет новой операции, сигнал `PushAsset` однострочного файла, опрашиваемого шторкой; отклонено, поскольку при отправке на каждый этап требуется повторная синхронизация, отображается в виде строки синхронизации с хэшем в командах «Показать» и файлы остаются для очистки. Порядок: применяется `main` после слияния RFC-DOCK-1 (`setupcfg`); сигнал FINALE идет перед тем, какой шаг запускает программу запуска первым.
 
-Applied (curtain, 2026-10-20, owner answers to CURTAIN-PLAN section 8): (1) the TV says the phone's
-words during cleaning ("Adverts: 2 of 4"), so `Op.CurtainCue` carries three more fields after the
-five of the plan, all defaulted: `group: CurtainGroup = NONE`, `groupCount: Int = 0`,
-`groupTotal: Int = 0`, with `enum class CurtainGroup { NONE, ADVERTS, TRACKING, NOBODY_ASKED,
-BRAND_EXTRAS, SHOP_DEMO, OTHER }` in `:core:model`. The cue line gains three constant extras
-(`group` as a string re-checked against `^[A-Z_]{1,16}$`, `gcount` and `gtotal` as ints 0 to 999);
-`count` and `total` stay the switch-offs over the whole plan, for the percent. The words for each
-group live in the curtain APK; the brand in "{brand} extras" is the TV's own `Build.BRAND`, read on
-the TV. (2) The switch "Show the progress on the TV" is in Custom only, default on. (3) Silent. (4)
-Signed with the launcher key K1. One tightening beyond the plan: the renderer refuses a cue whose
-receiver package is not `tv.cleanyour.curtain`, so a cue can never be aimed at another app.
+Применено (занавес, 20 октября 2026 г., владелец отвечает на раздел 8 ПЛАНА ЗАНАВЕСКИ): (1) телевизор произносит слова телефона во время очистки («Реклама: 2 из 4»), поэтому `Op.CurtainCue` содержит еще три поля после пяти в плане, все по умолчанию: `group: CurtainGroup = NONE`, `groupCount: Int = 0`, `groupTotal: Int = 0`, с `enum class CurtainGroup { NONE, ADVERTS, TRACKING, NOBODY_ASKED, BRAND_EXTRAS, SHOP_DEMO, OTHER }` в `:core:model`. Строка метки получает три постоянных дополнения (`group` в виде строки, перепроверенной по `^[A-Z_]{1,16}$`, `gcount` и `gtotal` как целые числа от 0 до 999); `count` и `total` остаются отключенными на протяжении всего плана, для процента. Слова для каждой группы находятся в занавеске APK; бренд в «{brand} дополнений» — это собственный `Build.BRAND` телевизора, прочитанный по телевизору. (2) Переключатель «Показывать прогресс на телевизоре» находится только в режиме «Пользовательский», по умолчанию включен. (3) Молчание. (4) Подписано ключом запуска K1. Одно ужесточение выходит за рамки плана: рендерер отклоняет сигнал, пакет приемника которого не равен `tv.cleanyour.curtain`, поэтому сигнал никогда не может быть нацелен на другое приложение.
 
-Two choices the plan left open, for review: (a) `DebugOff` does NOT gain the leftover uninstall of
-section 4 (b). An `Uninstall` is a PROFILE_STEP, so it would make the Finish plan need a credential
-pass; a cancelled prompt would then leave debugging on (D7). A leftover is still finished on the TV
-by the curtain itself (four minutes, Back, or covered), removed by Leftovers, and replaced or reused
-by the next Setup. (b) The probe reports no signer for any package (`PackageState.signer` is null),
-so "the pin is already installed with our signer" is read as: the package is present, its
-versionCode is the pin's, and no other signer is known; a package under our name with a known other
-signer gets no curtain steps and is never uninstalled. The planner takes the pinned signer as
-`curtainSigner` (AppGraph passes `PinnedCurtain.SIGNER_SHA256`). A Setup with no steps shows no
-curtain.
-(c) The Customise switch needs an intent: `SetupIntent` (frozen, 5.12) gains
-`ShowOnTv(on: Boolean)`; `SetupDeps` gains `curtainPin: CurtainPin? = null`. The switch shows in
-Custom only; replan hands the pin's artifact in when the level is Simple or the draft's `curtain` is
-on, and plans without it when the asset does not match its pin.
+Два варианта, которые план оставил открытыми для рассмотрения: (a) `DebugOff` НЕ приводит к удалению остатков раздела 4 (b). `Uninstall` — это PROFILE_STEP, поэтому для плана Finish потребуется пройти проверку учетных данных; отмененное приглашение оставит отладку включенной (D7). Остаток по-прежнему завершается на телевизоре самой занавеской (четыре минуты, Назад или прикрыт), удаляется с помощью Остатки и заменяется или повторно используется при следующей настройке. (b) Зонд сообщает об отсутствии подписывающего лица для любого пакета (`PackageState.signer` имеет значение null), поэтому «контактный номер уже установлен у нашего подписывающего лица» читается как: пакет присутствует, его код версии соответствует PIN-коду, и никакой другой подписывающий неизвестен; пакет под нашим именем с другим известным подписывающим лицом не требует никаких дополнительных действий и никогда не удаляется. Планировщик принимает закрепленную подписывающую сторону как `curtainSigner` (AppGraph пропускает `PinnedCurtain.SIGNER_SHA256`). Установка без ступенек не показывает занавеса. (c) Для переключателя настройки требуется намерение: `SetupIntent` (заморожено, 5.12) получает `ShowOnTv(on: Boolean)`; `SetupDeps` получает `curtainPin: CurtainPin? = null`. Переключатель отображается только в режиме «Пользовательский»; replan передает артефакт булавки, когда уровень простой или включен `curtain` черновика, и планирует без него, когда актив не соответствует его булавке.
 
-Review (RF-CURTAIN-1, APPROVE WITH FOLLOW-UPS): F1 applied (a silent step never forces a
-thumbnail; the engine compares a voiced step's group with the last voiced step's, test
-`silentStepsForceNoThumbnail`). F2 applied: "ours" is the journal rule of `removeModule` (installed
-by us, or an install of the curtain in this TV's change records), replacing (b) above; a curtain
-package without such a record gets no Setup steps and no Leftovers step
-(`onlyACurtainWeInstalledIsTouched`). F3 main merged. F5: SECURITY 3.2 has the `curtain_cue` row,
-PRODUCT-SPEC 5.8 and DECISIONS-W1 list `PlanRequest.Setup.curtain` and `Choices.curtain`. F6 in part:
-the cue line ends with `--receiver-foreground` (goldens 53 to 59); the lead reads the cue steps' ms
-from the Mi TV journal. F7 applied: CueBus keeps early cues for any curtain that attaches, only
-those of the newest run's token. F11 applied: the key frames go to build/curtain-frames, and to
-src/test/frames only with -PcurtainFrames. Follow-ups, open:
-- F6 rest: if Mi TV cue steps come near seconds, give cues a short timeout and count a cue's
-  timeout as Failed (CONTINUE), not Lost.
-- F8 (W8): after a rolled-back section the final uninstall is skipped; SetupMachine could run a
-  one-step Leftovers with the run's own pass before Done or Undone.
-- F9 (W4): read the curtain's signer the way the launcher's is read, so the signer test is real.
-- F10 (W9): build-curtain-on-forge.sh builds the working tree but stamps the commit time; refuse a
-  dirty tree or build from `git archive HEAD`.
+Проверка (RF-ЗАВЕС-1, УТВЕРЖДЕНИЕ С ПОСЛЕДУЮЩИМИ ДАННЫМИ): применена клавиша F1 (тихий шаг никогда не приводит к созданию миниатюры; механизм сравнивает группу озвученных шагов с последними озвученными шагами, проверка `silentStepsForceNoThumbnail`). Применено F2: «наше» — это правило журнала `removeModule` (установленное нами или установка шторки в записях изменений этого телевизора), заменяющее (b) выше; пакет штор без такой записи не получает ни шагов настройки, ни шага остатков (`onlyACurtainWeInstalledIsTouched`). Основная F3 объединена. F5: БЕЗОПАСНОСТЬ 3.2 имеет строку `curtain_cue`, PRODUCT-SPEC 5.8 и списки DECISIONS-W1 `PlanRequest.Setup.curtain` и `Choices.curtain`. Частично F6: строка реплики заканчивается на `--receiver-foreground` (золотые с 53 по 59); ведущий зачитывает мс шагов-подсказок из журнала Mi TV. Применена клавиша F7: CueBus сохраняет ранние сигналы для любой прикрепленной занавески, только те из токена самого нового запуска. Применена клавиша F11: ключевые кадры переходят в build/curtain-frames, а в src/test/frames только с -PcurtainFrames. Продолжение, открыто:
+- F6 отдых: если шаги сигнала Mi TV приближаются к секундам, дайте сигналу небольшой тайм-аут и считайте тайм-аут сигнала как неудавшийся (ПРОДОЛЖИТЬ), а не потерянный.
+- F8 (W8): после отката раздела окончательное удаление пропускается; SetupMachine может запускать одноэтапные остатки с собственным проходом перед выполнением или отменой.
+- F9 (W4): считывать подпись шторки так же, как читается пусковая установка, поэтому проверка подписывающей стороны реальна.
+- F10 (W9): build-curtain-on-forge.sh строит рабочее дерево, но отмечает время фиксации; откажитесь от грязного дерева или постройте из `git archive HEAD`.
 
-## RFC-CARDS-1: module cards stay off until the person asks for a card (applied on cardsoptin; Fable APPROVE WITH FOLLOW-UPS, reviews/RF-CARDS-1.md)
+## RFC-CARDS-1: карты модуля остаются отключенными до тех пор, пока человек не попросит карту (применяется на cardoptin; Fable APPROVE AND FOLLOW-UPS, обзоры/RF-CARDS-1.md)
 
-What: the owner's first real Setup ended with the new home screen asking "New card from Retro ...
-Keep hidden / Show card", because Retro was already on the TV and the config.json Setup pushes
-(RFC-DOCK-1) leaves `module_cards` out, which the launcher reads as on (upstream main 1bbf0c9,
-MainActivity: with it on, every installed app that declares a DOCK_CARD is discovered and asked
-about; with it off, no discovery, no prompt, and the Settings long press does nothing). Cards are
-optional and something to add after Setup, never forced. Change: (1) `Look.encode` always writes
-`module_cards`, from the TV's cards choice (`Cards.of`, rule as revised by RF-CARDS-1 F1): the value
-kept in HomePrefs (`tvs/<id>/home.txt`, new line `cards=true|false`, `HomeChoice.cards: Boolean? =
-null`) wins; else the TV's current overlay, whoever wrote it, when it carries an explicit
-`module_cards`; else the caller's default, Setup off and Manage on (what the launcher does on that
-TV now, its built-in default, so a dock or theme change never takes a card away). A first Setup is therefore always off,
-and so is a re-run on a TV whose earlier overlay left the key out; a TV whose cards were turned on
-earlier keeps them. `SetupDeps` gains `homePrefs: HomePrefs? = null`;
-Done keeps what the run pushed (dock, theme, cards) so Manage starts from it. M2 (HomeScreenMachine)
-keeps the current value on every dock or theme change. (2) Cards come on only from Cards and
-modules: `PlanRequest.AddModule` gains `config: BlobRef? = null, wallpaper: BlobRef? = null`
-(frozen section 5.8, defaulted so every caller compiles); when the TV's home screen is ours and its
-cards are off, the Modules add encodes the kept dock and theme with `module_cards` true and the
-planner appends `configTransport.writePlanSteps(config, wallpaper)` after the install and before
-Home, with ApplyTheme's priors, narration and failure policy (STOP_AND_ROLLBACK), so the plan, its
-hash and Show commands carry the push and the launcher's restart is what makes the TV ask. A card
-module already on the TV gets "Show its card" on M3 while cards are off: the same look as an
-ApplyTheme plan, then the M3c mirror. Turning cards off again is not offered: with no card
-module left nothing is discovered and nothing asks, and a later install of an app with a card is
-the person's own choice. Affected: W3 (planner), W8 (flows, M3 screen), W1 (DECISIONS-W1 lists the
-5.8 edit). Alternative without an interface change: a second ApplyTheme run after the add; not
-chosen, because the person's one tap would be two plans and two journal entries, and a failed push
-would leave a module installed with cards still off and no honest way to say so.
+Что: первая настоящая установка владельца закончилась новым главным экраном с вопросом «Новая карта из Retro... Сохранить скрытую/Показать карту», потому что Retro уже было на телевизоре, и установка config.json, нажимающая (RFC-DOCK-1), оставляет `module_cards` вне, что программа запуска читает как включенную (вышестоящий основной 1bbf0c9, MainActivity: при ее включении каждое установленное приложение, которое объявляет DOCK_CARD, обнаруживается и запрашивается; при выключенном, ни открытия, ни подсказки, и длительное нажатие «Настройки» ничего не дает). Карты не являются обязательными, и их можно добавить после установки, а не принудительно. Изменение: (1) `Look.encode` всегда записывает `module_cards`, из выбора карты телевизора (`Cards.of`, правило в редакции RF-CARDS-1 F1): значение, сохраненное в HomePrefs (`tvs/<id>/home.txt`, новая строка `cards=true|false`, `HomeChoice.cards: Boolean? = null`), выигрывает; иначе текущее наложение телевизора, кто бы его ни написал, когда оно содержит явный `module_cards`; в противном случае по умолчанию для вызывающего абонента отключена настройка и включено управление (то, что сейчас делает программа запуска на этом телевизоре, это встроенная функция по умолчанию, поэтому смена доке или темы никогда не забирает карту). Таким образом, первая настройка всегда выключена, как и повторный запуск на телевизоре, в предыдущем наложении которого кнопка не была отключена; телевизор, карты которого были включены ранее, сохраняет их. `SetupDeps` прирост `homePrefs: HomePrefs? = null`; В режиме «Готово» сохраняется то, что было добавлено в ходе выполнения (док, тема, карточки), поэтому Управление начинается с него. M2 (HomeScreenMachine) сохраняет текущее значение при каждом изменении дока или темы. (2) Карты появляются только из карт и модулей: `PlanRequest.AddModule` получает `config: BlobRef? = null, wallpaper: BlobRef? = null` (замороженный раздел 5.8, по умолчанию, поэтому компилируется каждый вызывающий объект); когда главный экран телевизора принадлежит нам, а его карты отключены, добавление модулей кодирует сохраненную док ​​​​и тему с помощью `module_cards` true, а планировщик добавляет `configTransport.writePlanSteps(config, wallpaper)` после установки и перед домом, с приоритетами ApplyTheme, политикой повествования и ошибок (STOP_AND_ROLLBACK), поэтому план, его команды hash и Show несут push, а перезапуск средства запуска - это то, что заставляет телевизор запрашивать. Модуль карты, уже подключенный к телевизору, получает команду «Показать свою карту» на M3, когда карты отключены: тот же вид, что и план ApplyTheme, затем зеркало M3c. Отключить карты повторно не предлагается: без модуля карты ничего не обнаруживается и ничего не спрашивает, а последующая установка приложения с картой – это выбор самого человека. Затронуто: W3 (планировщик), W8 (потоки, экран M3), W1 (РЕШЕНИЯ-W1 перечисляет изменения 5.8). Альтернатива без изменения интерфейса: второй запуск ApplyTheme после добавления; не выбран, потому что одно нажатие человека будет означать два плана и две записи журнала, а неудачное нажатие приведет к тому, что модуль будет установлен с отключенными картами, и нет честного способа сказать об этом.
 
-Review (RF-CARDS-1, Fable APPROVE WITH FOLLOW-UPS): F1 applied (the rule above, tests in
-`aTvWithoutAKeptChoiceKeepsWhatItsOverlaySays` for both defaults), F2 applied (M3b says, while cards
-are off, that adding the module turns them on), F5 applied (PRODUCT-SPEC 5.8 shows the new fields).
-Follow-ups, open:
-- F3: the add's look pushes STOP_AND_ROLLBACK, so a failed push pauses the run for the open-run
-  card. "Undo what we did" there uninstalls the module but cannot put the earlier config.json back
-  (its prior is the probed overlay, the 0.1 limit on files that existed), so cards stay on after
-  that undo. Add a sentence to the card's undo question when the plan is an add with a look, or
-  accept and document.
-- F4: "our launcher is home" is `tv.launcher != null`, which misses a HOME changed by hand on the
-  TV; the add's RestartHome then starts our launcher over the stock home for a moment (ApplyTheme
-  has the same gap). A check in `cardsOnLook` that the latest snapshot's resolved HOME is the
-  launcher would close it.
+Обзор (RF-CARDS-1, Fable APPROVE With FOLLOW-UPS): применено F1 (правило выше, тесты в `aTvWithoutAKeptChoiceKeepsWhatItsOverlaySays` для обоих значений по умолчанию), применено F2 (M3b говорит, что, пока карты выключены, добавление модуля включает их), применено F5 (PRODUCT-SPEC 5.8 показывает новые поля). Продолжение, открыто:
+- F3: внешний вид дополнения нажимает STOP_AND_ROLLBACK, поэтому неудачное нажатие приостанавливает выполнение карты открытого запуска. «Отменить то, что мы сделали» удаляет модуль, но не может вернуть более ранний config.json (его предшествующим является проверенное наложение, ограничение 0,1 для существующих файлов), поэтому карты остаются включенными после этой отмены. Добавьте предложение к вопросу об отмене карты, если план представляет собой дополнение с просмотром, или примите и задокументируйте.
+- F4: «наша программа запуска дома» — это `tv.launcher != null`, что пропускает ДОМ, измененный вручную на телевизоре; RestartHome дополнения затем на мгновение запускает нашу программу запуска поверх стандартной домашней страницы (ApplyTheme имеет тот же пробел). Проверка `cardsOnLook` того, что последний снимок разрешен HOME, является средством запуска, и закроет его.
 
 
-## RFC-W4-2: the keys of launcher v2.4.0 in the config codec (applied on launcher240; APPROVE WITH FOLLOW-UPS, reviews/RF-LAUNCHER-240.md)
+## RFC-W4-2: ключи лаунчера v2.4.0 в конфигурационном кодеке (применено на лаунчере240; УТВЕРЖДЕНИЕ С ПОСЛЕДУЮЩИМИ ДАННЫМИ, обзорами/RF-LAUNCHER-240.md)
 
-What: `LauncherConfigDoc` and `EffectiveConfig` (frozen, PRODUCT-SPEC 5.7) gain one field per key
-that upstream v2.4.0's `Config.java` reads beyond 1bbf0c9's fifteen, after the RFC-W4-1 fields and
-in `Config.load`'s read order: `fillDock`, `animations`, `advancedEffects`, `greetingName`,
-`reducedMotion`, `dockTitle`, `dockRow`, `reorderButton`, `showStats`, `appLibrary`,
-`skyIntensity`, `settingsKeyKeycodes`, `settingsKeyPanel`, and the theme-only festival keys
-`festival`, `festivalUntil`, `greeting`, `accentColor`: seventeen keys, since `Config.java` at
-69c93b6 reads 32 and 15 of them were modelled already. In the doc they are
-nullable like every other key (`Boolean?`, `Int?`, `String?`, `List<Int>?`). In `EffectiveConfig`
-they are non-null and defaulted to the v2.4.0 `config.xml` values, so every existing constructor call
-compiles; the festival is effective as the launcher keeps it (`festival` the lower-case name or "",
-`festivalUntil` the ISO date or "", `greeting` cleaned by `Cards.cleanLabel`, `accentColorArgb` 0 for
-the diya gold), read from the doc alone as the launcher reads it from config.json alone. Why: the
-codec answers "what will the TV show for these bytes"; left in `unknown`, decode would warn "the
-launcher ignores it" for keys the bundled launcher reads, and `effective()` could not preview them.
-The codec reads them with `Config.java`'s per-key rules (an all-or-nothing int list for
-`settings_key_keycodes`, 0 to 100 for `sky_intensity`, `Festival.parse` ported in
-`LauncherFestival`), warns without rejecting when `settings_key_keycodes` takes Back, an arrow, OK,
-Enter or Menu (4, 19 to 23, 66, 82; SECURITY V1), and encodes them in `KEY_ORDER`; the fifteen old
-keys keep their relative order, so every config.json the app wrote before is byte for byte the
-same. `ConfigDifferentialTest` now runs the real v2.4.0 `Config.java` and `Festival.java` (copied
-from the submodule) as the primary target, 10,000 generated files plus the themes and hand cases,
-and keeps the vendored 1bbf0c9 copy as launcher 2.0 (3,000 files, the fifteen old keys), with
-stubs for `SharedPreferences`, `Resources.getIntArray` and `Cards.cleanLabel`. Not modelled, since
-the phone cannot read them: the choices made in Launcher settings on the TV (4 to 7 tiles per row,
-motion), which win until the next push changes config.json (proved in
-`aChoiceMadeOnTheTvLastsUntilTheNextPush`), the TV-side reorder and apps taken off Home there.
-Affected: W4 (codec, tests), W8 (Look writes `dockTitle` false for a three-row dock, owner decision
-D1; nothing else of the new keys is written by the app), W1 (DECISIONS-W1 lists the 5.7 edit).
-Smallest alternative: keep the keys in `unknown` and change only the warning text; rejected
-because the preview and the drift check would then not know what the TV shows.
+Что: `LauncherConfigDoc` и `EffectiveConfig` (заморожено, PRODUCT-SPEC 5.7) получают по одному полю на каждый ключ, который `Config.java` исходной версии v2.4.0 читается за пятнадцатью 1bbf0c9, после полей RFC-W4-1 и в порядке чтения `Config.load`: `fillDock`, `animations`, `advancedEffects`, `greetingName`, `reducedMotion`, `dockTitle`, `dockRow`, `reorderButton`, `showStats`, `appLibrary`, `skyIntensity`, `settingsKeyKeycodes`, `settingsKeyPanel` и только тематические ключи фестиваля `festival`, `festivalUntil`, `greeting`, `accentColor`: семнадцать ключей, поскольку `Config.java` в 69c93b6 читает 32, и 15 из них уже смоделированы. В документе они имеют значение null, как и любой другой ключ (`Boolean?`, `Int?`, `String?`, `List<Int>?`). В `EffectiveConfig` они не равны нулю и по умолчанию имеют значения v2.4.0 `config.xml`, поэтому каждый существующий вызов конструктора компилируется; Фестиваль эффективен, поскольку программа запуска сохраняет его (`festival` имя в нижнем регистре или «», `festivalUntil` дата ISO или «», `greeting` очищается с помощью `Cards.cleanLabel`, `accentColorArgb` 0 для diya gold), считывается только из документа, поскольку программа запуска читает его только из config.json. Почему: кодек отвечает "что за эти байты покажет ТВ"; оставленный в `unknown`, декодирование будет предупреждать «программа запуска игнорирует это» для ключей, которые читает встроенная программа запуска, и `effective()` не сможет их просмотреть. Кодек считывает их с помощью правил для каждой клавиши `Config.java` (список значений «все или ничего» для `settings_key_keycodes`, от 0 до 100 для `sky_intensity`, `Festival.parse`, портированных в `LauncherFestival`), предупреждает, не отклоняя, когда `settings_key_keycodes` возвращает Назад, стрелку, ОК, Enter или Меню (4, 19 до 23, 66, 82; SECURITY V1) и кодирует их в `KEY_ORDER`; пятнадцать старых ключей сохраняют свой относительный порядок, поэтому каждый файл config.json, написанный приложением ранее, побайтово один и тот же. `ConfigDifferentialTest` теперь запускает настоящую версию 2.4.0 `Config.java` и `Festival.java` (скопированную из подмодуля) в качестве основной цели, 10 000 сгенерированных файлов плюс темы и кейсы, а также сохраняет поставляемую копию 1bbf0c9 в качестве средства запуска 2.0 (3 000 файлов, пятнадцать старых ключей) с заглушками для `SharedPreferences`, `Resources.getIntArray` и `Cards.cleanLabel`. Не смоделировано, поскольку телефон не может их прочитать: выбор, сделанный в настройках Launcher на телевизоре (от 4 до 7 плиток в строке, движение), который действует до следующего изменения config.json (доказано в `aChoiceMadeOnTheTvLastsUntilTheNextPush`), переупорядочение ТВ-стороны и удаление приложений с главного экрана. Затронуто: W4 (кодек, тесты), W8 (Смотрите пишет `dockTitle` false для трехрядной доки, решение владельца D1; больше ничего из новых ключей приложением не прописано), W1 (DECISIONS-W1 указана правка 5.7). Самая маленькая альтернатива: оставить клавиши в положении `unknown` и изменить только текст предупреждения; отклонено, потому что предварительный просмотр и проверка дрейфа тогда не будут знать, что показывает телевизор.
 
-## RFC-LAUNCHER-1: what launcher v2.4.0 needs from the planner (applied on launcher240; APPROVE WITH FOLLOW-UPS, reviews/RF-LAUNCHER-240.md)
+## RFC-LAUNCHER-1: что нужно лаунчеру v2.4.0 от планировщика (применено на launcher240; УТВЕРЖДЕНИЕ С ПОСЛЕДУЮЩИМИ ДАННЫМИ, обзорами/RF-LAUNCHER-240.md)
 
-What, all in `:core:planner` 5.8 and defaulted so every caller compiles: (1) `Choices` gains
-`wizardWifi: WizardWifi = WizardWifi.UNKNOWN`, with `enum class WizardWifi { NOT_OWNER, OWNER,
-UNKNOWN }` (owner decision D3). The home screen switch switches the setup wizard off only when it
-is `NOT_OWNER`: a network saved during the first-run wizard belongs to it, and Android deletes it
-the moment the wizard is switched off, taking the TV and this connection off Wi-Fi. The answer comes
-from a new read-only probe call outside the frozen `Prober`, `SavedWifiOwners` (`dumpsys wifi | grep
--o 'cname=[^ ]*'` on the TV, so only owners leave it, never a network name; v2.4.0's
-tools/disable.sh check), which `SetupDeps.savedWifi` (defaulted to the prober, like `launchable`)
-asks once per snapshot when a setup wizard is on the TV. No answer is UNKNOWN, so the wizard stays
-on. When the switch then fails because the wizard holds Home, the HOME_SETUPWRAITH card says why in
-the owner's words and its primary tries again instead of "Try with the wizard off". (2) `PlanRequest`
-gains `UpdateLauncher(launcher: LauncherArtifact)` and `PlanKind` gains `UPDATE_LAUNCHER` (owner
-decision D4): the bundled launcher installed over our older build in place (same package and signer,
-newer versionCode), `pm install -r` or the streaming install, then, when it is the TV's home screen,
-`am start -W` to bring it up; refused for another signer (Setup's replace, D36), an unknown signer
-or a missing launcher, no steps when the TV already has this version or a newer one (never `-d`).
-The update keeps the launcher's files, so the dock, the look and the card answers stay and nothing is
-pushed again. Manage's Home screen offers "Update the home screen" with a preview of the plan.
-Related changes that need no interface edit: the probe reads the installed launcher's and the TV
-curtain's signer from a copy of the installed APK (`ApkSigners`, the APK Signing Block, v3 then v2;
-RF-CURTAIN-1 F9), so `pinInstalled` and the replace-signer flow work; the takeover's first
-`StartActivity` is STOP_AND_ROLLBACK and `am start -W` must print "Status: ok" and no Error line
-(`ShellRenderer.check`), so a launcher that does not start never gets the stock home screen
-disabled; a look push (or the undo's restart of Home) puts the launcher's accessibility services
-back when the TV had one on (typed `SettingsPut` steps after `RestartHome`, as tools/theme.sh does).
-Affected: W3 (planner, renderer check), W4 (probe), W8 (Setup and Manage flows, strings), W1
-(fixtures `Harness` default the wizard's Wi-Fi to NOT_OWNER where the tests modelled that TV).
-Smallest alternatives: for D3, put the wizard into `Choices.kept`, which would show it as a kept row
-on S3 and say nothing true; for D4, ask the person to run Setup again, which reinstalls everything
-and redoes the takeover for a version bump.
+Что, все в `:core:planner` 5.8 и по умолчанию, поэтому каждый вызывающий компилирует: (1) `Choices` получает `wizardWifi: WizardWifi = WizardWifi.UNKNOWN` с `enum class WizardWifi { NOT_OWNER, OWNER, UNKNOWN }` (решение владельца D3). Переключатель главного экрана отключает мастер настройки только тогда, когда он равен `NOT_OWNER`: ему принадлежит сеть, сохраненная при первом запуске мастера, а Android удаляет ее в момент выключения мастера, отключая телевизор и это соединение Wi-Fi. Ответ приходит от нового вызова зонда только для чтения за пределами замороженных `Prober`, `SavedWifiOwners` (`dumpsys wifi | grep -o 'cname=[^ ]*'` на телевизоре, поэтому его оставляют только владельцы, а не имя сети; проверка Tools/disable.sh версии 2.4.0), который `SetupDeps.savedWifi` ​​(по умолчанию для зонда, например `launchable`) запрашивает один раз для каждого снимка, когда на телевизоре работает мастер настройки. Ни один ответ НЕИЗВЕСТЕН, поэтому мастер продолжает работать. Когда затем происходит сбой переключения из-за того, что мастер удерживает Home, карта HOME_SETUPWRAITH сообщает, почему, словами владельца, и ее основная попытка повторяется вместо «Попробуйте с выключенным мастером». (2) `PlanRequest` получает `UpdateLauncher(launcher: LauncherArtifact)` и `PlanKind` получает `UPDATE_LAUNCHER` (решение владельца D4): встроенный модуль запуска, установленный поверх нашей старой сборки (тот же пакет и подписывающая сторона, более новый код версии), `pm install -r` или потоковая установка, а затем, когда это главный экран телевизора, `am start -W`, чтобы вывести его вверх; отказано для другого подписывающего лица (замена установки, D36), неизвестного подписывающего лица или отсутствующего лаунчера, никаких действий, если на телевизоре уже установлена ​​эта или более новая версия (никогда `-d`). В обновлении сохраняются файлы лаунчера, поэтому док, внешний вид и ответы на карточках остаются и ничего больше не проталкивается. На главном экране «Управления» предлагается «Обновить главный экран» с предварительным просмотром плана. Связанные изменения, которые не требуют редактирования интерфейса: зонд считывает установленную программу запуска и подписывающую сторону ТВ-занавески из копии установленного APK (`ApkSigners`, блок подписи APK, v3, затем v2; RF-CURTAIN-1 F9), поэтому `pinInstalled` и поток замены подписывающего лица работают; первый `StartActivity` при захвате — это STOP_AND_ROLLBACK, а `am start -W` должен печатать «Состояние: ок» и без строки ошибки (`ShellRenderer.check`), поэтому программа запуска, которая не запускается, никогда не отключит стандартный главный экран; нажатие кнопки просмотра (или перезапуск Home при отмене) возвращает службы специальных возможностей средства запуска обратно, когда они были включены на телевизоре (наберите `SettingsPut` шагов после `RestartHome`, как это делает Tools/theme.sh). Затронуто: W3 (планировщик, проверка средства визуализации), W4 (зонд), W8 (настройка и управление потоками, строками), W1 (фиксаторы `Harness` по умолчанию для Wi-Fi мастера имеют значение NOT_OWNER, где тесты моделировали этот телевизор). Наименьшие альтернативы: для D3 поместите мастер в `Choices.kept`, что покажет его как сохраненную строку на S3 и не скажет ничего правдивого; для D4 попросите человека снова запустить программу установки, которая переустановит все и повторит замену для обновления версии.
 
-Review (RF-LAUNCHER-240, APPROVE WITH FOLLOW-UPS, both RFCs signed off): the nine must-fix items are
-applied on launcher240. F1: S3 shows "Replaces the home screen app already on this TV. Its look, app
-order, settings and card answers start fresh." above "Make it clean" when `summary.replacesLauncher`;
-the credential gate is the confirmation (D36). F2: `ApkSigners` needs a v2 block, and a v3 block
-when present must name the same first certificate, else the signer is unknown. F3: the takeover's
-first start is CONTINUE again, and the engine opens the section only when that start step is done
-(else the run ends with VERIFY_FAILED, as for a missing launcher); `ScriptedTv` fails `am start -W`
-for a package it does not have. F4: the D4 flow test runs (it sat inside a helper's lambda). F5: a
-`cmp` mismatch stops the launcher build; the double build's output is in
-`reviews/LAUNCHER-240-build-output.txt`. F6 with F14: the probe line also prints WifiConfigManager's
-list markers and one "ID: n SSID" per saved network (checked on the API 28 TV emulator: "Configured
-networks Begin/End", "ID: 0 SSID", "cname=android.uid.system:1000"), so `SavedWifi.verdict` tells
-apart the wizard owning a network (kept on, the owner's card), others owning them or nothing saved
-(NOT_OWNER: the wizard may go off as before) and a TV that could not tell (kept on, its own card).
-F7: the accessibility restore only when the probed `accessibility_enabled` is "1". F8: suites in
-verify mode and S06, S09 on API 28. F9: PRODUCT-SPEC 5.8, D36 and D3/D4 rows; SECURITY 3.1 and 3.3.
-Also done: F11 (a per-copy name, the size checked before the copy, no copy when the installed APK's
-sha256 is a pin's), F12 (the writers check knows `mkdir` and `cp`), F16 (the TV-side note only for
-launcher 2.4 and later). Follow-ups, open:
-- F2 defence in depth: when the plan does not install the launcher, `openSection` could require the
-  installed sha256 to be a known pin.
-- F10: drop setting change records whose before equals now from `ChangeSummary` (the accessibility
-  restore writes the same list back).
-- F13: a failed "Starting the updated home screen" could offer "Use the TV's own home screen"; the
-  "nothing to update" snackbar should name the TV's own newer version.
-- F15: python3 in the forge unit test image, so `upstreamRestoreShReadsIt` runs recovery.py there too.
-- F17: if a push is ever skipped when its digest matches (RF-DOCK-1 F4), write `theme_revision`.
-- F18: consider NUMPAD_ENTER (160) and BUTTON_SELECT (109) in `NAVIGATION_KEYCODES`.
-- F19: RF-CURTAIN-1 F8 stays open (W8).
-- No API 34 Android TV emulator image on forge (only android-34 google_apis), so S06 and S09 ran on
-  API 28 only.
+Проверка (RF-LAUNCHER-240, УТВЕРЖДЕНИЕ С ПОСЛЕДУЮЩИМИ ДАННЫМИ, оба RFC подписаны): девять пунктов, которые необходимо исправить, применяются в launcher240. F1: S3 показывает: «Заменяет приложение на главном экране, уже установленное на этом телевизоре. Его внешний вид, порядок приложений, настройки и ответы на карточках начинаются заново». выше «Очистить», когда `summary.replacesLauncher`; ворота удостоверения — это подтверждение (D36). F2: `ApkSigners` нужен блок v2, а блок v3, если он присутствует, должен называть тот же первый сертификат, иначе подписавший неизвестен. F3: первый запуск подхвата снова CONTINUE, и движок открывает секцию только после выполнения этого шага запуска (в противном случае запуск заканчивается с VERIFY_FAILED, как для отсутствующего средства запуска); `ScriptedTv` не работает `am start -W` для пакета, которого у него нет. F4: выполняется тест потока D4 (он находится внутри лямбды помощника). F5: несоответствие `cmp` останавливает сборку программы запуска; Результат двойной сборки находится в `reviews/LAUNCHER-240-build-output.txt`. F6 с F14: строка проверки также печатает маркеры списка WifiConfigManager и один «ID: n SSID» для каждой сохраненной сети (проверено на эмуляторе телевизора API 28: «Начало/конец настроенных сетей», «ID: 0 SSID», «cname=android.uid.system:1000»), поэтому `SavedWifi.verdict` определяет мастера, владеющего сетью (продолжает, карта владельца), другие владельцы или ничего не сохранено (НЕ_ВЛАДЕЛЬЦ: мастер может погаснуть как раньше) и телевизор, который не мог определить (продолжал работать, своя карта). F7: восстановление доступности только тогда, когда зонд `accessibility_enabled` равен «1». F8: наборы в режиме проверки и S06, S09 на API 28. F9: строки PRODUCT-SPEC 5.8, D36 и D3/D4; БЕЗОПАСНОСТЬ 3.1 и 3.3. Также сделано: F11 (имя для каждой копии, размер проверяется перед копированием, нет копии, если установленный APK sha256 является контактным), F12 (проверка авторов знает `mkdir` и `cp`), F16 (примечание на ТВ-стороне только для программы запуска 2.4 и более поздних версий). Продолжение, открыто:
+- Глубокая защита F2: если план не устанавливает пусковую установку, `openSection` может потребовать, чтобы установленный sha256 был известным контактом.
+- F10: удалить записи изменения настроек, которые раньше были равны сейчас, с `ChangeSummary` (восстановление доступности записывает тот же список обратно).
+- F13: неудачный «Запуск обновленного главного экрана» может предложить «Использовать собственный главный экран телевизора»; в закусочной «нечего обновлять» должна быть указана новая версия телевизора.
+- F15: python3 в образе модульного теста forge, поэтому `upstreamRestoreShReadsIt` запускает и там Recovery.py.
+- F17: если нажатие когда-либо пропускается, когда его дайджест совпадает (RF-DOCK-1 F4), напишите `theme_revision`.
+- F18: рассмотрите NUMPAD_ENTER (160) и BUTTON_SELECT (109) в `NAVIGATION_KEYCODES`.
+- F19: RF-ШТОРА-1 F8 остается открытой (W8).
+- Нет изображения эмулятора API 34 Android TV в forge (только android-34 google_apis), поэтому S06 и S09 работали только на API 28.
 
-## RFC-W4-3: the keys of launcher v2.5.0 in the config codec (applied on launcher250; reviewed and approved as written, reviews/RF-LAUNCHER-250.md)
+## RFC-W4-3: ключи лаунчера v2.5.0 в кодеке конфигурации (применено на лаунчере250; проверено и одобрено, как написано, обзоры/RF-LAUNCHER-250.md)
 
-What: `LauncherConfigDoc` and `EffectiveConfig` (frozen, PRODUCT-SPEC 5.7) gain one field per key
-that upstream v2.5.0's `Config.java` (9071ec8) reads beyond v2.4.0's 32, after the RFC-W4-2 fields
-and in `Config.load` read order: `launchActions`, `appLabels`, `appBanners`, `inputKeyKeycodes`,
-`appKeys`, `cinematicHome`, `wallpaperRotationMinutes`, `wallpaperDim`, `raceCalendar`; and 5.7
-gains two small types for the last one, `LauncherRace(round: Int, name: String, place: String,
-sessions: List<LauncherRaceSession>)` and `LauncherRaceSession(name: String, start: String)` (an ISO
-instant as `java.time.Instant.toString` prints it). In the doc they are nullable like every other
-key: the three package maps and `app_keys` as the trimmed, non-blank strings `Config.stringList`
-keeps (`List<String>?`), `inputKeyKeycodes: List<Int>?`, `cinematicHome: Boolean?`, the two
-wallpaper numbers `Int?`, `raceCalendar: List<LauncherRace>?` holding only the races the launcher
-keeps, as `RaceWeekend` keeps them (session names trimmed and upper-cased, sessions sorted by start).
-In `EffectiveConfig` they are non-null and default to v2.5.0's `config.xml` (all empty, false or 0):
-the three maps as `Config.packageMap` builds them (`Map<String, String>`, a later entry for a
-package wins), `appKeys` as `Config` keeps the list, and `wallpaperRotationMinutes`,
-`wallpaperDim` and `raceCalendar` read from the doc alone, as the launcher reads them from
-config.json alone (config.xml has none). No key of v2.4.0 changed type, range or default, and none
-was removed; `KEY_ORDER` puts the new keys at their read positions, so every config.json the app
-wrote before is byte for byte the same (the app writes none of the new keys).
-Why: the same as RFC-W4-2. Left in `unknown`, decode would warn "the launcher ignores it" for keys
-the bundled launcher reads, and `effective()` could not say what the TV shows.
-How the codec reads them: `stringList`, `packageMap` and `intArray` rules per key, 0 to 1440 and 0 to
-90 for the two wallpaper numbers, `RemoteKeys.parseAppKeys` for the warnings on `app_keys`, and
-`optString` and `optInt` as AOSP's org.json defines them for `race_calendar` (a number, null, a list
-or an object as a name gives its Java or compact JSON text, as on the TV). Warnings, never a
-rejection: an entry the launcher skips, a package half that is not a package name, an `app_banners`
-name that is not a bundled `banner_*` drawable (only `banner_tv` at v2.5.0), a race or session the
-launcher leaves out, and navigation buttons (Back, the arrows, OK, Enter, Menu) in
-`input_key_keycodes` or `app_keys`. The last is SECURITY V1 again and wider than in 2.4: those keys
-feed `InputKeyService` and `HomeKeyService`, accessibility services that filter keys in every app,
-so with one of them on, a rogue overlay listing OK would take the button away everywhere, not only
-on Home. The app never switches those services on and never writes these keys.
-Tests: `ConfigDifferentialTest` runs v2.5.0's `Config.java` (and `Festival.java`) from the
-submodule as the primary target; `WallpaperRotation.java` and `RaceWeekend.java`, which it now
-calls, are vendored in the test sources and a test holds them equal to the submodule's files
-(only the package line differs), so `core/spec/build.gradle.kts` keeps its copy task unchanged.
-The generator, the hand cases and the encoder round trip cover the nine keys, and
-`launcher25ChoicesOnTheTvLastUntilTheNextPush` covers launcher 2.5's two new choices on the TV
-(rows below the dock 0 to 3, a wallpaper pick), which, like the columns, win until a push changes
-config.json. Launcher 2.0 (1bbf0c9) stays the second target for the fifteen old keys.
-Not modelled, since the phone cannot read them: the choices on the TV, the dock and tile order set
-on the TV (Edit dock, #340, and Reorder, both `files/order.txt`, kept while `dock_apps` stays the
-same list), apps taken off Home on the TV, and a theme's `wallpapers/` collection, which the app
-never pushes. A new look and "Restore mine" push the saved `dock_apps` unchanged (RF-LAUNCHER-250
-F4), so a dock edited on the TV survives a look change. The one cut: a dock of 13 to 18 apps saved
-under Six columns (the dock and two rows of six) is cut to its first 12 by a four-tile look (the
-dock and two rows of four), so `dock_apps` changes and the TV's own dock edit for the longer list
-no longer applies; the Dock row then shows the shorter list.
-Affected: W4 (codec, tests), W8 (nothing: the phone writes none of the keys; the Home screen note
-says what happens to a dock changed on the TV), W1 (DECISIONS-W1 lists the 5.7 edit).
-Smallest alternative: keep the nine keys in `unknown` and change only the warning text; rejected
-for the reason RFC-W4-2 gave, and because `app_keys` and `input_key_keycodes` need the V1 warning.
+Что: `LauncherConfigDoc` и `EffectiveConfig` (заморожено, PRODUCT-SPEC 5.7) получают по одному полю на каждый ключ, который восходящий `Config.java` (9071ec8) версии 2.5.0 читает за пределами 32 версии 2.4.0, после полей RFC-W4-2 и в порядке чтения `Config.load`: `launchActions`, `appLabels`, `appBanners`, `inputKeyKeycodes`, `appKeys`, `cinematicHome`, `wallpaperRotationMinutes`, `wallpaperDim`, `raceCalendar`; и 5.7 получает два маленьких типа для последнего: `LauncherRace(round: Int, name: String, place: String, sessions: List<LauncherRaceSession>)` и `LauncherRaceSession(name: String, start: String)` (момент ISO, когда `java.time.Instant.toString` печатает его). В документе они имеют значение null, как и любой другой ключ: три карты пакетов и `app_keys` в виде обрезанных, непустых строк `Config.stringList`, в которых хранятся (`List<String>?`), `inputKeyKeycodes: List<Int>?`, `cinematicHome: Boolean?`, два номера обоев `Int?`, `raceCalendar: List<LauncherRace>?`, содержащие только расы, которые сохраняет программа запуска, как `RaceWeekend` сохраняет их (имена сеансов обрезаны и написаны заглавными буквами, сеансы отсортированы по началу). В `EffectiveConfig` они ненулевые и по умолчанию соответствуют `config.xml` версии 2.5.0 (все пустые, ложные или 0): три карты, поскольку `Config.packageMap` их строит (`Map<String, String>`, более поздняя запись для пакета выигрывает), `appKeys`, поскольку `Config` сохраняет список, и `wallpaperRotationMinutes`, `wallpaperDim` и `raceCalendar` считываются только из документа, поскольку программа запуска читает их только из config.json (в config.xml его нет). Ни один ключ версии 2.4.0 не изменил тип, диапазон или значение по умолчанию, и ни один ключ не был удален; `KEY_ORDER` помещает новые ключи в позиции чтения, поэтому каждый файл config.json, написанный приложением ранее, побайтно одинаков (приложение не записывает ни одного нового ключа). Почему: то же, что и RFC-W4-2. Если оставить `unknown`, декодирование будет предупреждать «программа запуска игнорирует это» для ключей, которые считывает встроенная программа запуска, и `effective()` не сможет сказать, что показывает телевизор. Как кодек их считывает: правила `stringList`, `packageMap` и `intArray` для каждой клавиши, от 0 до 1440 и от 0 до 90 для двух номеров обоев, `RemoteKeys.parseAppKeys` для предупреждений на `app_keys` и `optString` и `optInt` как org.json AOSP определяет их для `race_calendar` (число, ноль, список или объект в качестве имени дают его Java или компактный JSON текст, как на телевизоре). Предупреждения, никогда не отклонение: запись, которую пропускает программа запуска, половина пакета, которая не является именем пакета, имя `app_banners`, которое не является связанным с рисованием `banner_*` (только `banner_tv` в версии 2.5.0), гонка или сеанс, которые программа запуска пропускает, и кнопки навигации (Назад, стрелки, ОК, Ввод, Меню) в `input_key_keycodes` или `app_keys`. Последним является SECURITY V1, снова и более широкий, чем в 2.4: эти ключи подают `InputKeyService` и `HomeKeyService`, службы специальных возможностей, которые фильтруют ключи в каждом приложении, поэтому при включении одного из них мошеннический наложенный список «ОК» приведет к удалению кнопки везде, не только на «Домой». Приложение никогда не включает эти службы и не записывает эти ключи. Тесты: `ConfigDifferentialTest` запускает `Config.java` (и `Festival.java`) версии 2.5.0 из субмодуля в качестве основной цели; `WallpaperRotation.java` и `RaceWeekend.java`, которые он теперь вызывает, включены в исходные коды теста, и тест считает их равными файлам подмодуля (отличается только строка пакета), поэтому `core/spec/build.gradle.kts` сохраняет свою задачу копирования неизменной. Генератор, чехлы для рук и энкодер туда и обратно охватывают девять клавиш, а `launcher25ChoicesOnTheTvLastUntilTheNextPush` охватывает два новых варианта запуска 2.5 на телевизоре (строки под доком от 0 до 3, выбор обоев), которые, как и столбцы, выигрывают до тех пор, пока нажатие не изменит config.json. Launcher 2.0 (1bbf0c9) остается второй целью пятнадцати старых ключей. Не смоделировано, поскольку телефон не может их прочитать: выбор на телевизоре, док и порядок плиток, установленный на телевизоре (Редактировать док, #340, и Изменить порядок, оба `files/order.txt`, сохраняются, в то время как `dock_apps` остается в том же списке), приложения, снятые с главного экрана на телевизоре, и коллекция тем `wallpapers/`, которую приложение никогда не отправляет. Новый внешний вид и «Восстановить мой» сохраняют сохраненный `dock_apps` без изменений (RF-LAUNCHER-250 F4), поэтому док, отредактированная на телевизоре, сохраняется при изменении внешнего вида. Единственное сокращение: док из 13–18 приложений, сохраненных в шести столбцах (док и два ряда по шесть штук), обрезается до первых 12 в виде четырех плиток (док и два ряда по четыре), поэтому `dock_apps` меняется, и собственное редактирование доке телевизора для более длинного списка больше не применяется; в строке Dock отображается более короткий список. Затронуто: W4 (кодек, тесты), W8 (ничего: телефон не пишет ни одну из клавиш; в примечании на главном экране написано, что происходит с измененной доком на телевизоре), W1 (РЕШЕНИЯ-W1 перечисляет редактирование 5.7). Самая маленькая альтернатива: оставить девять клавиш в `unknown` и изменить только текст предупреждения; отклонено по причине, указанной в RFC-W4-2, а также потому, что `app_keys` и `input_key_keycodes` требуют предупреждения V1.
 
-Review (RF-LAUNCHER-250, changes required before merge, RFC-W4-3 signed off as written): the seven
-must-do items are done on release020, after launcher250 and profiles250 were merged. F1: a switch-off
-the live check refuses because the package asks for TV_INPUT_HARDWARE (or registers a TV input) is
-kept and skipped whatever the step's policy, never a pause, so the run ends COMPLETED_WITH_SKIPS; the
-journal's Failed text is `DefaultEngine.KEPT_TV_INPUT`, and Done (`SetupExtras.doneKept`) and Manage
-(`SnackKind.KEPT_TV_INPUT`, Leftovers counts only what went off) say "{name}. Kept: it runs the TV's
-HDMI and tuner inputs." instead of the generic harmless line. The tuner input drivers the lists name
-are never-disable (sony-bravia-ae2: `com.mediatek.dtv.tvinput.atsctuner`,
-`com.sony.dtv.tvinput.atsc3tuner`; prismplus-q65-ultra-r10g: `com.realtek.dtmb`, `com.realtek.tv.atsc`,
-`com.realtek.tv.isdb`); plan-time marking (D4) waits until after 0.2.0. Tests:
-`EngineTest.theLiveCheckRefusesToSwitchOffATvInputDriver`, `SetupMachineTest.aSwitchOffKeptForTheTvInputsEndsOnDoneWithItsOwnLine`,
-`ManageMachinesTest.aSwitchOffKeptForTheTvInputsSaysSoAndLeavesNoOpenRun`, `ProfilesTest.knownTunerInputDriversAreNeverDisable`.
-F2: the rule has no takeover exemption; a stock launcher or wizard that asks for the permission stays
-enabled, its switch-off is skipped and the section goes on (`SectionTest.aStockLauncherThatRunsTheInputsStaysOnAndTheSwitchGoesOn`).
-F3: "Stop here" on a run stopped inside the accessibility restore (from the clear of the list to
-`accessibility_enabled 1`) first runs its remaining steps, and waits for the TV when it is away
-(`EngineTest.stopHereFinishesAnAccessibilityRestoreFirst`). F4: SetTheme and RestoreMine push the
-saved dock unchanged (`ManageMachinesTest.aNewLookPushesTheSavedDockUnchanged`, 18 apps;
-`DockLayersTest.aDockOfMoreThanTwelveAppsIsCutByAFourTileLook`, 13 and 18). F5: the CHANGELOG no
-longer claims a warning nobody sees, and its TV input bullet says what F1 and F2 do. F6: PRODUCT-SPEC
-5.7 (the RFC-W4-3 paragraph, "built from v2.5.0"), SECURITY V1 (the key services, ThemeProvider) and
-3.3 (the `0` step and F3), and LAUNCHER-250-PLAN sections 2 and 5. F7: the full check on the merged
-tree in verify mode (111 suites, 1792 tests, 0 failures, 1 skipped; the v2.5.0 differential tally
-"7313 applied (6287 with warnings), 2646 ignored, 41 would crash"), and S06 on API 28
-(`:e2e:emulatorTestTheme`, new, runs it alone). S06 was reported PENDING on this tree, since
-`E2eWiring` still returns null for every piece, so it now builds the real pieces itself as S09
-does. It pushes Aurora, checks the overlay bytes, the launcher's restart and the service list and
-`accessibility_enabled 1` after the new restore order, then pushes again, stops the run inside the
-restore (paused at step 7 of the restore's 6 to 10: list empty, accessibility 0) and gives it up
-with "Stop here", which put the list and `1` back. It passed in 9.6 s; of two earlier runs, one lost
-the emulator's adb connection during the second push (the API 28 image's graphics stack, as S09
-notes) and one could not reconnect for a second test method, hence the one method. Follow-ups,
-open:
-- F8: "Update the home screen" (`pm install -r`) replaces the running launcher without the
-  accessibility restore; consider the same restore after an in-place update when the probed list
-  names ours and accessibility is on.
-- F9: one TV-side line for the clear, off, write back and on (a typed composite op, an RFC for 5.2),
-  so a lost phone cannot split the restore at all.
-- F10: no codec warning reaches a screen; when drift is found, decode the TV's overlay from the fresh
-  snapshot and say in the banner when it takes a remote button.
-- F11: a `KEYCODE_` name Android does not know resolves to 0 upstream and is skipped, while the codec
-  keeps it silently; warn, or carry `KeyEvent`'s name table. KEYCODE_HOME (3) in `app_keys` is not in
-  the navigation set; consider it with RF-LAUNCHER-240 F18's 109 and 160.
-- F12: the Home screen note's "last until you change the home screen here": a card added in Cards and
-  modules and a Setup re-run also push `config.json`; worth a word when the note is next touched.
+Обзор (RF-LAUNCHER-250, изменения, необходимые перед объединением, RFC-W4-3 подписан в том виде, в котором он написан): семь обязательных пунктов выполняются в выпуске 020, после объединения средства запуска 250 и профилей 250. F1: отключение, проверка в реальном времени отказывает, поскольку пакет запрашивает TV_INPUT_HARDWARE (или регистрирует ТВ-вход), сохраняется и пропускается независимо от политики шага, никогда не ставится пауза, поэтому выполнение завершается COMPLETED_WITH_SKIPS; текст журнала «Не удалось» — `DefaultEngine.KEPT_TV_INPUT`, а «Готово» (`SetupExtras.doneKept`) и «Управление» (`SnackKind.KEPT_TV_INPUT`, Остатки учитывают только то, что сработало) говорят: «{name}. Сохранено: он управляет входами телевизора HDMI и тюнера». вместо общей безвредной линии. Драйверы ввода тюнера, имена которых указаны в списках, никогда не отключаются (sony-bravia-ae2: `com.mediatek.dtv.tvinput.atsctuner`, `com.sony.dtv.tvinput.atsc3tuner`; prismplus-q65-ultra-r10g: `com.realtek.dtmb`, `com.realtek.tv.atsc`, `com.realtek.tv.isdb`); маркировка планового времени (D4) ждет до 0.2.0. Тесты: `EngineTest.theLiveCheckRefusesToSwitchOffATvInputDriver`, `SetupMachineTest.aSwitchOffKeptForTheTvInputsEndsOnDoneWithItsOwnLine`, `ManageMachinesTest.aSwitchOffKeptForTheTvInputsSaysSoAndLeavesNoOpenRun`, `ProfilesTest.knownTunerInputDriversAreNeverDisable`. F2: правило не допускает исключений при поглощении; стандартный лаунчер или мастер, запрашивающий разрешение, остается включенным, его отключение пропускается и раздел продолжается (`SectionTest.aStockLauncherThatRunsTheInputsStaysOnAndTheSwitchGoesOn`). F3: «Остановить здесь» при запуске, остановленном внутри восстановления доступности (от очистки списка до `accessibility_enabled 1`), сначала выполняет оставшиеся шаги и ждет телевизора, когда он отсутствует (`EngineTest.stopHereFinishesAnAccessibilityRestoreFirst`). F4: SetTheme и RestoreMine помещают сохраненную док ​​без изменений (`ManageMachinesTest.aNewLookPushesTheSavedDockUnchanged`, 18 приложений; `DockLayersTest.aDockOfMoreThanTwelveAppsIsCutByAFourTileLook`, 13 и 18). F5: журнал изменений больше не содержит предупреждение, которое никто не видит, а его поле ввода ТВ говорит о том, что делают F1 и F2. F6: PRODUCT-SPEC 5.7 (параграф RFC-W4-3, «построенный на основе v2.5.0»), SECURITY V1 (ключевые сервисы, ThemeProvider) и 3.3 (шаг `0` и F3), а также разделы 2 и 5 LAUNCHER-250-PLAN. F7: полная проверка объединенного дерева в режиме проверки (111 пакетов, 1792). тестов, 0 сбоев, 1 пропущен; дифференциальный подсчет версии 2.5.0 «7313 применено (6287 с предупреждениями), 2646 проигнорировано, 41 приведет к сбою») и S06 на API 28 (`:e2e:emulatorTestTheme`, новый, работает отдельно). В этом дереве было указано, что S06 ОЖИДАЕТСЯ, поскольку `E2eWiring` по-прежнему возвращает ноль для каждого фрагмента, поэтому теперь он сам строит реальные фрагменты, как это делает S09. Он нажимает Aurora, проверяет байты наложения, перезапуск средства запуска и список служб и `accessibility_enabled 1` после нового порядка восстановления, затем снова нажимает, останавливает выполнение внутри восстановления (приостановлено на шаге 7 восстановления с 6 по 10: список пуст, доступность 0) и отказывается от него с помощью «Stop here», что возвращает список и `1`. Оно прошло за 9,6 с; из двух предыдущих запусков один потерял соединение adb эмулятора во время второго нажатия (графический стек изображения API 28, как отмечает S09), и один не смог повторно подключиться для второго метода тестирования, следовательно, один метод. Продолжение, открыто:
+- F8: «Обновить главный экран» (`pm install -r`) заменяет работающий лаунчер без восстановления доступности; рассмотрите такое же восстановление после обновления на месте, когда проверяемый список называет наш и специальные возможности включены.
+- F9: одна строка на стороне ТВ для очистки, выключения, обратной записи и включения (типизированная составная операция, RFC для 5.2), поэтому потерянный телефон вообще не может разделить восстановление.
+- F10: предупреждение о кодеке не доходит до экрана; при обнаружении дрейфа расшифровать оверлей телевизора из свежего снимка и сказать в баннере, когда он возьмет кнопку пульта.
+- F11: имя `KEYCODE_`, которое Android не знает, разрешается в 0 в восходящем направлении и пропускается, в то время как кодек сохраняет его молча; предупредить или принести таблицу имен `KeyEvent`. KEYCODE_HOME (3) в `app_keys` нет в наборе навигации; рассмотрите это с RF-LAUNCHER-240 F18 109 и 160.
+- F12: примечание на главном экране «последнее, пока вы не измените главный экран здесь»: карта, добавленная в «Карты и модули», и повторный запуск установки также нажимают `config.json`; стоит сказать слово, когда к ноте прикасаются в следующий раз.
 
-## RF-PROFILES-63: the 60 profiles from upstream v2.4.0 (APPROVE WITH FOLLOW-UPS, reviews/RF-PROFILES-63.md)
+## RF-PROFILES-63: 60 профилей из апстрима v2.4.0 (УТВЕРЖДЕНИЕ С ПОСЛЕДУЮЩИМИ ДАННЫМИ, обзоры/RF-PROFILES-63.md)
 
-Done on profiles63: P1 below Android 8 (SDK 26, `DefaultPlanner.TV_MIN_SDK`, the launcher's and the
-curtain's minSdk) Setup is the clean-up alone: `SetupMachine.homeBlock` is OLD_ANDROID, so no install,
-look, curtain or switch is asked for, S3 says "The new home screen needs Android 8 or newer...", and
-the planner refuses an install or a switch asked for anyway and never weaves the curtain in. P2 an
-exact profile with no known stock launcher (xiaomi-mitv-astp1, stellamore-t950s) is UNKNOWN_HOME, the
-clean-up only, with its own S3 line. `SetupExtras.homeBlock` is new (a presentation field, RFC-W8-2).
-P3 a numbered note ends a header keep paragraph. P4 to P7 in profile-meta.json with curation notes.
-P8 tcl-43c645 parked in unconverted.txt, tcl-40s5400a matches device C06 alone, and ProfilesTest pins
-every tie the resolver settles by id. P9 the facts pass and the brand-inferred notes. Follow-ups, open:
-- P10 (ruling 4): the curated meta should win over a listed setupwraith (panasonic-4ktv-jup,
-  philips-55oled707, tcl-40s5400a: their headers say the wizard does not claim Home); better, the
-  takeover switches the wizard off only when the snapshot shows it among the HOME claimants.
-- P11, before release: switch the wizard off before the stock launcher; when a
-  HOME_TAKEOVER_SETUPWRAITH profile must keep the wizard on, skip the switch up front with the
-  HOME_SETUPWRAITH card instead of attempting it.
-- P12: confirm the PH1M_EA_9970A model strings with the contributors (adb prints underscores).
-- P13: kalley-r10g and prismplus-q65-ultra-r10g may report R10G as the model; add it to models once
-  getprop is known; kalley-r10g `rebootTested` true.
-- P14, owner call: `com.google.android.tvrecommendations` stays default-off for now. Switching it off
-  loses the system notification panel, so a Google sign-in notice has nowhere to show. Ask row, or a
-  Manage help line that puts it back for a minute.
-- P15: a per-profile note on S3's home switch row when the remote's Input key (kalley-r10g,
-  hisense-hismarttv-a4-android11) or app keys (tcl-65c735) stop working after the switch.
-- P16: Sony b2b vendorprotocol and the stock home customisers as ask rows.
-- P17: the Google TV app (`com.google.android.videos`) as an ask row on GOOGLE_TV profiles and out of
-  the sure sets.
-- P18: tcl-55s470g `rebootTested` true; tcl-c755 WIRELESS_DEBUG_PAIRING_REQUIRED; the Hitachi CDH
-  `com.tcl.guard` (persistent) as an ask row or a note.
-- P19: the header "Kept" lists into the curated never-disable lists (skyworth, panasonic, TCL remote
-  services, `com.tcl.system.server`).
-- P20: the same rules on the earlier 30 profiles (`fusion.android.tv.demo`, `com.tcl.partnercustomizer`,
-  the tcl-qm6k keep-list read).
-- P21: facts wording (Hisense words on the Vu, the HG9 SmartSense rows, `com.mediatek.testpq`).
-- P22: curation notes for the departures listed in the review (55PUS7503's credit is done).
-- P23: define each quirk's meaning when its first consumer lands.
-- P24: the S3 row for the wizard on xiaomi-mitv-afmu0 could say it re-pairs the remote.
-- P25: the scanner turns commented-out package lines with a note into group titles (Fire TV Stick);
-  correct but fragile.
-- Ruling 1: a resolver policy instead of the id order (score, then the more specific match, then an
-  explicit `supersedes`, then a test failure); tcl-g10-google-tv marked superseded, not removed.
+Выполнено для профилей 63: P1 ниже Android 8 (SDK 26, `DefaultPlanner.TV_MIN_SDK`, minSdk панели запуска и шторки) Настройка — это только очистка: `SetupMachine.homeBlock` — OLD_ANDROID, поэтому установка, просмотр, шторка или переключение не требуются, S3 говорит: «Новому главному экрану нужно Android 8 или новее...", и планировщик все равно отказывается от установки или переключения, запрошенного, и никогда не закрывает занавес. P2 точный профиль без известной стандартной программы запуска (xiaomi-mitv-astp1, stellamore-t950s) - UNKNOWN_HOME, только очистка, со своей собственной линией S3. `SetupExtras.homeBlock` — новое (поле представления, RFC-W8-2). P3 пронумерованное примечание завершает заголовок, сохраняя абзац. P4–P7 в файле Profile-meta.json с примечаниями по курированию. P8 tcl-43c645 припаркован в unconverted.txt, tcl-40s5400a соответствует только устройству C06, а ProfilesTest фиксирует каждую связь, которую преобразователь устанавливает по идентификатору. P9 факты проходят и примечания, сделанные на основе бренда. Продолжение, открыто:
+- P10 (правило 4): курируемая мета должна победить указанного setupwraith (panasonic-4ktv-jup, philips-55oled707, tcl-40s5400a: в их заголовках сказано, что мастер не претендует на Home); лучше, поглощение отключает мастера только тогда, когда на снимке видно, что он находится среди претендентов на HOME.
+- P11, перед выпуском: выключить мастер перед стандартным лаунчером; когда профиль HOME_TAKEOVER_SETUPWRAITH должен включать мастер, пропустите переключение заранее с помощью карты HOME_SETUPWRAITH вместо того, чтобы пытаться это сделать.
+- P12: подтвердите строки модели PH1M_EA_9970A у участников (adb печатает подчеркивание).
+- P13: kalley-r10g и prismplus-q65-ultra-r10g могут указывать R10G в качестве модели; добавьте его в модели, как только станет известен getprop; kaley-r10g `rebootTested` правда.
+- P14, вызов владельцу: `com.google.android.tvrecommendations` пока остается выключенным по умолчанию. При его отключении панель системных уведомлений теряется, поэтому уведомление о входе в систему Google нигде не отображается. Спросите строку или справочную службу управления, которая вернет ее на минуту.
+- P15: примечание для каждого профиля в строке домашнего переключателя S3, когда клавиша ввода на пульте дистанционного управления (kalley-r10g, hisense-hismarttv-a4-android11) или клавиши приложения (tcl-65c735) перестают работать после переключения.
+- P16: Sony Протокол поставщика b2b и стандартные настройки дома в качестве строк запроса.
+- P17: приложение Google TV (`com.google.android.videos`) в качестве строки запроса в профилях GOOGLE_TV и вне определенных наборов.
+- P18: tcl-55s470g `rebootTested` правда; tcl-c755 WIRELESS_DEBUG_PAIRING_REQUIRED; Hitachi CDH `com.tcl.guard` (постоянно) в виде строки запроса или примечания.
+- P19: заголовок «Сохранено» входит в тщательно подобранные списки, которые нельзя отключать (Skyworth, Panasonic, TCL удаленные службы, `com.tcl.system.server`).
+- P20: те же правила для предыдущих 30 профилей (`fusion.android.tv.demo`, `com.tcl.partnercustomizer`, чтение списка сохранения tcl-qm6k).
+- P21: формулировка фактов (Hisense слова в строке Vu, строки HG9 SmartSense, `com.mediatek.testpq`).
+- P22: примечания к отклонениям, перечисленным в обзоре (учет 55PUS7503 сделан).
+- P23: определите значение каждой причуды, когда появится ее первый потребитель.
+- P24: строка S3 для мастера на xiaomi-mitv-afmu0 может сказать, что он повторно соединяет пульт.
+- P25: сканер превращает закомментированные строки пакетов с примечанием в заголовки групп (Fire TV Stick); правильный, но хрупкий.
+- Правило 1: политика распознавателя вместо порядка идентификаторов (оценка, затем более конкретное совпадение, затем явное `supersedes`, затем провал теста); tcl-g10-google-tv помечен как замененный, а не удаленный.
 
-## RF-PROFILES-250: the profiles from upstream v2.5.0 (branch profiles250)
+## RF-PROFILES-250: профили из восходящего потока v2.5.0 (профили ответвления 250)
 
-Done on profiles250: the submodule and the profile build at v2.5.0 (9071ec8); 42 new profiles (131
-in all, 46 brands) and 16 upstream folders refused or parked in unconverted.txt with reasons;
-corrections to the shipped lists from v2.5.0 (onn 4K ambient mode, the 65PUS8102 FrameworkLogger,
-the G07 and MSSP3 notes, the Chromecast casting note); the MediaTek and Realtek home customizers
-ask rows on haier-h32s80efx, jmgo-n1s-holan and sanyo-atv-r2, the Xiaomi smart panel on
-xiaomi-mitv-astp1. Ruling 1 in part: of two profiles with the same score the longer fingerprint
-prefix wins (`BundledProfileSource.specificity`), then the id; ProfilesTest pins every resolution
-and fails on any pair still level other than tcl-g10-google-tv. Open, for the owner or later work:
-- P11 is live on more TVs: on Google TV sets whose setup wizard owns the saved Wi-Fi (tcl-43s5k,
-  tcl-g03-google-tv, xgimi-mogo-3-pro, eko-2k-google-tv-tennoji, byintek-t5-max and others), D3
-  keeps the wizard on while launcherx is switched off, and v2.5.0 documents the wizard then claiming
-  Home and system_server crash-looping (upstream #506). Skip the switch up front in that case.
-- Casting: on Google's own hardware the Cast receiver reads its credentials from the setup wizard
-  (#361, #422), so the switch costs casting after every reboot. google-tv-streamer-4k-kirkwood is
-  the clean-up only for that reason; google-chromecast-gtv-4k still offers the switch (owner call).
-- MOKA Google TV sets: kalley-43g200's firmware brings the wizard back at every boot and the set
-  boot-looped with launcherx off; it is the clean-up only. kalley-r10g and
-  prismplus-q65-ultra-r10g are the same family with the switch; an unknown MOKA set takes the
-  generic path. A planner guard for this family is worth considering.
-- `com.tcl.channelplus` (TCL Live, a TV input) is default-off on tcl-g05-google-tv,
-  tcl-g10-google-tv and tcl-qm6k-google-tv and so in the TCL sure set; the live TV input check
-  protects it at run time, but the rows should be ask rows (P20).
-- Ruling 1, the rest: an explicit `supersedes` for true duplicates; the parked AR14 C06 lists
-  (tcl-32s5400a, tcl-l40s66e) and BeyondTV2 AR05 (tcl-beyondtv2-android-11) wait on it or on the
-  owner preferring them.
-- Parked for getprop from the contributors: sony-kd-49x8307c (fingerprint), tcl-32l5a, byintek-u4,
-  vision-2024vision43stv.
-- P15 candidates from v2.5.0 headers: remote app keys that only launcherx answered (onn 4K Plus,
-  tcl-43s5k gear, tcl-55c725, tcl-g03-google-tv, motorola-swtv-24ae-fhd); XGIMI MoGo 3 Pro's
-  xrmservice switches the stock home back on at its remote keys unless the launcher's app keys and
-  stock home redirect are set.
-- P19 on the v2.5.0 profiles: some header keep names are still not in never-disable (Fire TV
-  casting and Silk names given in short form, the VIDAA and Xiaomi casting and NAS stacks, Gboard on
-  oneplus, verizon, sharp and jvc, Assistant on the Streamer and MoGo 2); no plan changes today.
-- mtc-uk-2k-android-tv: dumpsys is disabled on that firmware, and the app reads the TV with
-  dumpsys; expect a read failure there until the probe has a fallback.
-- tcl-55c725 is parked: its product prefix alone would take tcl-65c725's tvlauncher sets.
-Taken up for 0.2.0 in RF-SAFETY-250 below: the P11 Wi-Fi item, casting, the MOKA family and
-`com.tcl.channelplus`.
+Сделано на Profiles250: сборка субмодуля и профиля v2.5.0 (9071ec8); 42 новых профиля (всего 131, 46 брендов) и 16 вышестоящих папок отклонены или припаркованы в unconverted.txt с указанием причин; исправления в поставляемых списках из версии 2.5.0 (в режиме окружающей среды 4K, 65PUS8102 FrameworkLogger, примечания G07 и MSSP3, примечание о приведении Chromecast); домашние настройки MediaTek и Realtek задают строки на haier-h32s80efx, jmgo-n1s-holan и sanyo-atv-r2, интеллектуальную панель Xiaomi на xiaomi-mitv-astp1. Правило 1 частично: из двух профилей с одинаковым рейтингом выигрывает более длинный префикс отпечатка пальца (`BundledProfileSource.specificity`), затем идентификатор; ProfilesTest фиксирует каждое разрешение и завершается сбоем на любой паре уровней, кроме tcl-g10-google-tv. Открыто, для собственника или позже работа:
+- P11 доступен на большем количестве телевизоров: на телевизорах Google TV, мастер настройки которых владеет сохраненным Wi-Fi (tcl-43s5k, tcl-g03-google-tv, xgimi-mogo-3-pro, eko-2k-google-tv-tennoji, byintek-t5-max и другие), D3 сохраняет мастер включенным, пока Launcherx выключен, а версия 2.5.0 затем документирует мастер. утверждает, что произошел сбой Home и system_server (восходящий № 506). В этом случае пропустите переключатель спереди.
+- Трансляция: на собственном оборудовании Google приемник Cast считывает свои учетные данные из мастера настройки (#361, #422), поэтому коммутатор запускает трансляцию после каждой перезагрузки. google-tv-streamer-4k-kirkwood предназначен для очистки только по этой причине; google-chromecast-gtv-4k по-прежнему предлагает переключатель (вызов владельца).
+- Наборы MOKA Google TV: прошивка kalley-43g200 возвращает мастер при каждой загрузке, и установка зацикливается при выключенной программе запуска; это только очистка. kalley-r10g и prismplus-q65-ultra-r10g относятся к одному семейству коммутатора; неизвестный набор MOKA выбирает общий путь. Стоит подумать о планировщике-охраннике для этой семьи.
+- `com.tcl.channelplus` (TCL Live, ТВ-вход) по умолчанию отключен на tcl-g05-google-tv, tcl-g10-google-tv и tcl-qm6k-google-tv и т. д. в обязательном наборе TCL; проверка входа в прямом эфире защищает его во время выполнения, но строки должны быть строками запроса (P20).
+- Правило 1, остальное: явный `supersedes` для истинных дубликатов; припаркованные списки AR14 C06 (tcl-32s5400a, tcl-l40s66e) и BeyondTV2 AR05 (tcl-beyondtv2-android-11) ждут его или владельца, который их предпочитает.
+- Припарковано для получения getprop от участников: sony-kd-49x8307c (отпечаток пальца), tcl-32l5a, byintek-u4, Vision-2024vision43stv.
+- Кандидаты P15 из заголовков v2.5.0: ключи удаленных приложений, на которые отвечал только лаунчерx (onn 4K Plus, tcl-43s5k gear, tcl-55c725, tcl-g03-google-tv, Motorola-swtv-24ae-fhd); Служба xrmservice XGIMI MoGo 3 Pro снова включает стандартный дом с помощью удаленных клавиш, если не установлены ключи приложения средства запуска и перенаправление стандартного дома.
+- P19 в профилях v2.5.0: некоторые имена заголовков по-прежнему не отключены (Fire TV casting и имена Silk, заданные в краткой форме, VIDAA и Xiaomi casting и стеки NAS, Gboard на oneplus, verizon, Sharp и jvc, Assistant на Streamer и MoGo 2); сегодня никаких изменений в плане.
+- mtc-uk-2k-android-tv: в этой прошивке dumpsys отключен, и приложение читает телевизор с помощью dumpsys; ожидайте, что там произойдет сбой чтения, пока зонд не найдет резервный вариант.
+- tcl-55c725 припаркован: только его префикс продукта будет использовать наборы tvlauncher tcl-65c725. Принято за 0.2.0 в RF-SAFETY-250 ниже: предмет P11 Wi-Fi, отливка, семейство MOKA и `com.tcl.channelplus`.
 
-## RF-SAFETY-250: home screen switch safety for 0.2.0 (owner decisions, applied on release020)
+## RF-SAFETY-250: безопасность переключения главного экрана для версии 0.2.0 (решения владельца, применены в версии 020)
 
-The owner's calls on the RF-PROFILES-250 open items, each with tests. No frozen interface changes:
-`HomeSwitchRisk` (in `:core:planner`, beside the planner) decides, `SetupMachine.homeBlock` uses it
-before planning, so Setup asks for no launcher install, look, curtain or switch, and S3 shows the
-reason in place of the home screen row, in the voice of the P1 and P2 lines; `DefaultPlanner.takeover`
-refuses a switch asked for anyway with the same reason (`HomeSwitchRisk.Risk.reason`). New
-`HomeBlock` values (a presentation field, RFC-W8-2): `WIZARD_WIFI`, `WIZARD_WIFI_UNKNOWN`, `CASTING`,
-`BOOT_LOOP`.
-- (a) The setup wizard and the saved Wi-Fi (upstream #506, #422). When a profile's switch would
-  switch the wizard off (its `setupWraith` with HOME_TAKEOVER_SETUPWRAITH) and D3 keeps it on, because
-  the TV says the wizard saved the Wi-Fi or cannot tell, the wizard would stay on with the stock
-  home off, its RecoveryActivity would take Home and system_server can crash-loop. The switch is
-  skipped up front. On the generic path the switch never touches the wizard; there only a TV that
-  says outright, at probe time, that its wizard saved the Wi-Fi is held back (a failed read keeps
-  0.1.0's behaviour). A wizard already off on the TV holds nothing back. S3 says how to get the new
-  home screen later (forget and re-add the network, or a cable, then Setup again). Tests:
-  `HomeSwitchRiskTest` and `SetupMachineTest.theSwitchIsSkippedUpFrontWhereItIsUnsafe` on the
-  shipped tcl-43s5k, tcl-g03-google-tv, xgimi-mogo-3-pro, eko-2k-google-tv-tennoji, byintek-t5-max,
-  aiwa-ai-pont-sa and polytron-2k-hayward and the generic case; `Launcher24PlanTest` and
-  `SetupMachineTest.theSetupWizardStaysOnWhileItMayOwnTheWifi` updated (the Wi-Fi stop card is no
-  longer reached from a profile's switch).
-- (b) Casting on Google's own hardware (#361, #422): google-chromecast-gtv-4k is the clean-up only,
-  like google-tv-streamer-4k-kirkwood; S3 now gives both the casting reason. By profile id, and on an
-  unprofiled set by maker Google and device sabrina, boreal or kirkwood (an emulator image also says
-  Google, so never the maker alone).
-- (c) The MOKA family boot loop: kalley-43g200's firmware turns the wizard back on at every boot and
-  a set boot-looped with launcherx off (a USB reflash was needed). kalley-r10g and
-  prismplus-q65-ultra-r10g are the clean-up only, and so is any TV matching the exact device and maker
-  pairs the three profiles match on (R3_GTV by MOKA, R10G by MOKA, R10G under Kalley) whatever its
-  Android version or exact profile; `HomeSwitchRiskTest` holds the pairs equal to the profiles' match
-  keys. The maker alone is never enough: MOKA also builds the Philips R8G (whitefield), which keeps
-  its switch.
-- (d) `com.tcl.channelplus` (TCL Live, a TV input) is an ask row on tcl-g05-google-tv,
-  tcl-g10-google-tv and tcl-qm6k-google-tv too, so it is out of the TCL sure set
-  (`ProfilesTest.tclLiveIsAlwaysAnAskRow`); curation notes added.
-- (a, closed for 0.2.0 by the owner) The generic path: without an exact profile the switch never
-  switches the setup wizard off, so whenever a setup wizard is on the TV the plan would switch the
-  stock home off while the wizard stays on, the same RecoveryActivity risk. Such a TV now gets the
-  clean-up alone, whatever the Wi-Fi answer (`HomeSwitchRisk.Risk.WIZARD_STAYS_ON`, HomeBlock
-  `WIZARD_STAYS_ON`, its own S3 line; the Wi-Fi line when the TV says the wizard saved the Wi-Fi).
-  A TV without a wizard, or with it off, keeps the switch, and a re-run on a TV whose home is
-  already ours is never held back. Tests: `HomeSwitchRiskTest.anUnknownTvWithItsSetupWizardOnGetsNoSwitch`,
-  `SetupMachineTest.theSwitchIsSkippedUpFrontWhereItIsUnsafe`. The emulator scenarios S05 and S09
-  (no profile matches the image) switch the image's wizard off before they plan, and on again after.
-- Safety rule 8 rows: TalkBack (google-chromecast-gtv-4k, tcl-g05-google-tv, tcl-g10-google-tv,
-  xiaomi-mi-box-s) and `com.google.android.tv.remote.service` (tcl-g10-google-tv) were already ask
-  rows through their accessibility and casting categories; the curated rows now say `ask: true`.
-  The scan of every shipped list and sure set found one more: `com.google.android.tv.remotecontrol.logging`
-  (google-chromecast-gtv-4k, google-tv-streamer-4k-kirkwood), off by default as telemetry, now an
-  ask row. `ProfilesTest.noAccessibilityRemoteOrPairingPackageIsDefaultOff` fails on any package of
-  the accessibility category or named like TalkBack, accessibility, the remote, pairing or the
-  remote's key services in a default-off group or a sure set (one named exception,
-  `com.amazon.device_remote_config_sync_service`, settings from Amazon's servers). The committed
-  protected-in-disable-groups report loses the two logger rows.
-Open:
-- The shared e2e wiring (`E2eWiring`) still returns null for every piece, so S01 to S05, S07 and S08
-  report PENDING in a full emulator session; only S06 and S09 build their real pieces themselves.
-  Wire it once (the real constructors, as AppGraph builds them) so the whole suite runs, and set
-  `CYT_E2E_REQUIRE_ALL=1` in the nightly job.
+Вызов владельца на открытые позиции RF-PROFILES-250, каждая с тестами. Никаких замороженных изменений интерфейса: `HomeSwitchRisk` (в `:core:planner`, рядом с планировщиком) решает, `SetupMachine.homeBlock` использует его перед планированием, поэтому программа установки запрашивает установку, просмотр, шторку или переключение программы запуска, а S3 показывает причину вместо строки главного экрана, голосом строк P1 и P2; `DefaultPlanner.takeover` все равно отказывает в запрошенном переключении по той же причине (`HomeSwitchRisk.Risk.reason`). Новые значения `HomeBlock` (поле представления, RFC-W8-2): `WIZARD_WIFI`, `WIZARD_WIFI_UNKNOWN`, `CASTING`, `BOOT_LOOP`.
+- (a) Мастер настройки и сохраненные Wi-Fi (вышестоящие №506, №422). Когда переключение профиля выключает мастер (это `setupWraith` с HOME_TAKEOVER_SETUPWRAITH), а D3 сохраняет его включенным, поскольку телевизор говорит, что мастер сохранил Wi-Fi или не может сказать, мастер останется включенным, а стандартный исходный код отключен, его RecoveryActivity перейдет в исходное состояние, и system_server может выйти из строя. Переключатель пропущен спереди. На общем пути переключатель никогда не касается мастера; есть только телевизор, который во время проверки прямо говорит, что его мастер сохранил Wi-Fi, удерживается (неудачное чтение сохраняет поведение 0.1.0). Волшебник, уже включенный в телевизор, ничего не скрывает. S3 говорит, как получить новый главный экран позже (забудьте и повторно добавьте сеть или кабель, затем снова выполните настройку). Тесты: `HomeSwitchRiskTest` и `SetupMachineTest.theSwitchIsSkippedUpFrontWhereItIsUnsafe` на поставляемых tcl-43s5k, tcl-g03-google-tv, xgimi-mogo-3-pro, eko-2k-google-tv-tennoji, byintek-t5-max, aiwa-ai-pont-sa и Polytron-2k-hayward и родовом корпусе; `Launcher24PlanTest` и `SetupMachineTest.theSetupWizardStaysOnWhileItMayOwnTheWifi` обновлены (стоп-карта Wi-Fi больше не доступна при переключении профиля).
+- (б) Кастинг на собственное оборудование Google (#361, #422): google-chromecast-gtv-4k предназначен только для очистки, как и google-tv-streamer-4k-kirkwood; S3 теперь указывает обе причины кастинга. По идентификатору профиля и на непрофилированном наборе производителя Google и устройства Sabrina, Boreal или Kirkwood (на изображении эмулятора также указано Google, поэтому никогда не используйте только производителя).
+- (c) Цикл загрузки семейства MOKA: прошивка kalley-43g200 снова включает мастер при каждой загрузке и зацикливает загрузку с выключенным launcherx (требуется перепрошивка USB). kalley-r10g и prismplus-q65-ultra-r10g предназначены только для очистки, как и любой телевизор, соответствующий точному устройству, и пары производителей, на которых совпадают три профиля (R3_GTV от MOKA, R10G от MOKA, R10G от Kalley), независимо от его версии Android или точного профиля; `HomeSwitchRiskTest` содержит пары, равные ключам соответствия профилей. Одного производителя никогда не бывает достаточно: MOKA также производит Philips R8G (белое поле), который сохраняет свой переключатель.
+- (d) `com.tcl.channelplus` (TCL Live, ТВ-вход) — это строка запроса на tcl-g05-google-tv, tcl-g10-google-tv и tcl-qm6k-google-tv, поэтому она не входит в гарантированный набор TCL (`ProfilesTest.tclLiveIsAlwaysAnAskRow`); добавлены кураторские примечания.
+- (a, закрыт владельцем для 0.2.0) Общий путь: без точного профиля переключатель никогда не выключает мастер установки, поэтому всякий раз, когда мастер настройки отображается на телевизоре, план будет выключать стандартный дом, пока мастер остается включенным, тот же риск RecoveryActivity. Такой телевизор теперь выполняет очистку самостоятельно, независимо от ответа Wi-Fi (`HomeSwitchRisk.Risk.WIZARD_STAYS_ON`, HomeBlock `WIZARD_STAYS_ON`, собственная линия S3; линия Wi-Fi, когда телевизор сообщает, что мастер сохранил Wi-Fi). Телевизор без мастера или с его выключением удерживает включение, и повторный запуск на телевизоре, дом которого уже наш, никогда не сдерживается. Тесты: `HomeSwitchRiskTest.anUnknownTvWithItsSetupWizardOnGetsNoSwitch`, `SetupMachineTest.theSwitchIsSkippedUpFrontWhereItIsUnsafe`. Сценарии эмулятора S05 и S09 (ни один профиль не соответствует образу) выключают мастер создания образа перед планированием и снова включают после него.
+- Правило безопасности, 8 строк: TalkBack (google-chromecast-gtv-4k, tcl-g05-google-tv, tcl-g10-google-tv, xiaomi-mi-box-s) и `com.google.android.tv.remote.service` (tcl-g10-google-tv) уже были строками вопросов по категориям доступности и трансляции; в кураторских строках теперь написано `ask: true`. Сканирование каждого отправленного списка и обязательного набора обнаружило еще один: `com.google.android.tv.remotecontrol.logging` (google-chromecast-gtv-4k, google-tv-streamer-4k-kirkwood), по умолчанию отключен как телеметрия, теперь строка запроса. `ProfilesTest.noAccessibilityRemoteOrPairingPackageIsDefaultOff` происходит сбой в любом пакете категории доступности или с таким названием, как TalkBack, специальные возможности, удаленное управление, сопряжение или ключевые службы удаленного управления в группе, отключенной по умолчанию, или в определенном наборе (одно именованное исключение, `com.amazon.device_remote_config_sync_service`, настройки с серверов Amazon). В отчете о подтвержденных защищенных группах теряются две строки журнала. Открыто:
+- Общая проводка e2e (`E2eWiring`) по-прежнему возвращает ноль для каждой части, поэтому от S01 до S05, S07 и S08 сообщается PENDING в полном сеансе эмулятора; только S06 и S09 сами строят свои настоящие детали. Подключите его один раз (настоящие конструкторы, как их создает AppGraph), чтобы весь пакет работал, и установите `CYT_E2E_REQUIRE_ALL=1` в ночном задании.
 
-## RF-STORES-030: the store flavours and the 0.3.0 release set (approve with must-fixes, follow-ups)
+## RF-STORES-030: варианты магазина и набор версии 0.3.0 (одобрить с обязательными исправлениями и последующими действиями)
 
-Review of the full and play flavours, the release set (APK and AAB), publish-release.sh and the
-F-Droid recipe before the 0.3.0 tag. Applied on release030:
-- M1: the 0.3.0 store notes (`fastlane/.../changelogs/3.txt`) and `full_description.txt` say only
-  what is true on every channel on release day, and link the privacy policy at its github.io
-  address, which works now and redirects to the custom domain once that is set.
-  `scripts/tests/test_store_text.py` checks the store limits, the links and the wording.
-- M2: the Play build offers no "updates go off" anywhere. `StoreRules.updatesOff` (false in PLAY)
-  reaches ManageDeps; at the Custom level Switched off leaves updater rows (by name or by the
-  "Software updates" group, `ProfileCategory.isUpdater(pkg, groups)`) out of the ask groups, and
-  putting one back offers no Undo. `StoreRulesTest.thePlayBuildOffersNoUpdatesOffInSwitchedOff`,
-  golden `play_switchedoff_custom`.
-- M3: app lint writes a text report per variant (no shared `textOutput`), so the full and play
-  report copies no longer race.
-- S1: Play Setup skips an updater that an earlier full build switched off instead of listing it
-  under "We keep these" (Manage's Switched off lists it with Put back).
-  `KeepUpdatesOnTest.thePlayBuildDoesNotListAnUpdaterThatIsAlreadyOffAsKept`.
-- S2: `scripts/fdroid-check.sh` builds the `full` flavour by name; run on the merged tree, its
-  unsigned APK equals the full APK of a test-key release build of the same commit
-  (FDROID-S2-build-evidence.md, section 6).
-- S3: MERGE-REQUEST.md names the libraries' licences and the 0.3.0 run.
-- L6, L14: CONTRIBUTING has the one-time Play App Signing export (PEPK), the first upload in the
-  Console and the first production release without a staged rollout.
-- L7: publish-release.sh requires the tag on GitHub to be the same tag object as the local one
-  (`scripts/tests/test_publish_release.py`).
-- L8: a `--test-key` release run keeps its evidence in `dist/release-X.Y.Z-TESTKEY/`.
-- L12: PRIVACY.md and the site's policy say that opening Cards and modules in the GitHub and
-  F-Droid versions fetches the add-on list from GitHub.
-- L13: the store description no longer says software updates are never touched.
+Обзор полной и игровой версий, релизного набора (APK и AAB), публикации-release.sh и рецепта F-Droid перед тегом 0.3.0. Применено в выпуске 030:
+- M1: примечания к магазину 0.3.0 (`fastlane/.../changelogs/3.txt`) и `full_description.txt` говорят только то, что верно для каждого канала в день выпуска, и ссылаются на политику конфиденциальности по адресу github.io, который работает сейчас и перенаправляет на пользовательский домен, как только он будет установлен. `scripts/tests/test_store_text.py` проверяет лимиты магазина, ссылки и формулировку.
+- M2: сборка Play нигде не предлагает никаких «обновлений». `StoreRules.updatesOff` (ложь в PLAY) достигает ManageDeps; на пользовательском уровне при отключении строки средства обновления (по имени или по группе «Обновления программного обеспечения», `ProfileCategory.isUpdater(pkg, groups)`) остаются вне групп запросов, а при возврате одной из них отменить действие невозможно. `StoreRulesTest.thePlayBuildOffersNoUpdatesOffInSwitchedOff`, золотой `play_switchedoff_custom`.
+- M3: приложение lint записывает текстовый отчет для каждого варианта (без общего `textOutput`), поэтому копии полного и игрового отчета больше не участвуют в гонках.
+- S1: Настройка воспроизведения пропускает программу обновления, которая была отключена в более ранней полной сборке, вместо того, чтобы перечислять ее в разделе «Мы сохраняем это» (в разделе «Управление выключено» она указана с помощью «Вернуть обратно»). `KeepUpdatesOnTest.thePlayBuildDoesNotListAnUpdaterThatIsAlreadyOffAsKept`.
+- S2: `scripts/fdroid-check.sh` создает вариант `full` по имени; при запуске в объединенном дереве его беззнаковый APK равен полному APK сборки выпуска тестового ключа того же коммита (FDROID-S2-build-evidence.md, раздел 6).
+- S3: MERGE-REQUEST.md называет лицензии библиотек и версию 0.3.0.
+- L6, L14: CONTRIBUTING имеет однократный экспорт подписи приложений Play (PEPK), первую загрузку в консоль и первый производственный выпуск без поэтапного развертывания.
+- L7: public-release.sh требует, чтобы тег на GitHub был тем же объектом тега, что и локальный (`scripts/tests/test_publish_release.py`).
+- L8: запуск выпуска `--test-key` сохраняет свои доказательства в `dist/release-X.Y.Z-TESTKEY/`.
+- L12: PRIVACY.md и политика сайта гласят, что при открытии Карт и модулей в версиях GitHub и F-Droid извлекается список дополнений из GitHub.
+- L13: в описании магазина больше не написано, что обновления ПО никогда не трогаются.
 
-Open (low, none blocks 0.3.0):
-- L1: the play dex still holds the four `DownloadHosts.ALL` strings and the AAB still carries the
-  seed module index (`assets/bundled/index.json`, a github.com APK URL); nothing reads either in the
-  play build and the effective host list is empty. Give the host set to the flavour (the full
-  Store owns it, `:core:trust` takes it as a parameter), move `bundled/index.json*` and `keys.json*`
-  to `app/src/full/assets` (or null the seed in play), then add "no github string in the play dex
-  or assets" to `scripts/check-apk.py`.
-- L2: an open ADD_MODULE run left by a full build would resume in the play build after an app
-  switch mid run. On resume, end (not run) an ADD_MODULE plan when the build has no add-ons.
-- L3: add-ons installed by a full build cannot be removed from the play build (Cards and modules is
-  hidden). Show installed add-ons for removal only in play, or document "remove add-ons first".
-- L4: on Android 14 and newer, installing the GitHub APK over a Play install can show Android's
-  "update from this source?" prompt (update ownership). One line in the README's install notes.
-- L5: `play-upload.py publish()` (the live API sequence) has no test. Add one with a fake
-  `urlopen`: the five calls in order, delete on a failed track update, no delete after a commit.
-- L9: `check-installed.sh` with `CYT_FLAVOUR=play` runs the APK scheme checks (v2, v3, v1 off) on
-  a Play-signed base APK; Play's signing may not add v3. For play, check the signer certificate
-  against `docs/release-signer.sha256` instead of the schemes.
-- L10: CI names the unsigned bundle `$NAME-play-unsigned.aab`, release-on-forge `$NAME-unsigned.aab`;
-  align them.
-- L11: the permission for the name and package IDs is linked from this repository's README; a short
-  line by the upstream author himself (also confirming the aurora wallpaper licence) would settle
-  both for F-Droid's reviewers.
-- L15: code and docs cite the store plan's sections and decisions (D2, D3), which are not in the
-  repository; add a short DECISIONS entry (store flavours, keepUpdatesOn, one signing key and why)
-  so those references resolve.
+Открытый (низкий, нет блоков 0.3.0):
+- L1: play dex по-прежнему содержит четыре строки `DownloadHosts.ALL`, а AAB по-прежнему содержит индекс начального модуля (`assets/bundled/index.json`, github.com APK URL); В игровой сборке ничего не читается, а список эффективных хостов пуст. Дайте хосту набор вкуса (он принадлежит полному Магазину, `:core:trust` принимает его в качестве параметра), переместите `bundled/index.json*` и `keys.json*` в `app/src/full/assets` (или обнулите начальное значение в игре), затем добавьте «нет строки github в игровом дексе или ресурсах» к `scripts/check-apk.py`.
+- L2: открытый запуск ADD_MODULE, оставшийся после полной сборки, возобновляется в игровой сборке после переключения приложения в середине запуска. При возобновлении завершить (не запускать) план ADD_MODULE, если в сборке нет надстроек.
+- L3: дополнения, установленные полной сборкой, невозможно удалить из игровой сборки (Карты и модули скрыты). Покажите установленные дополнения для удаления только в игре или задокументируйте «сначала удалите дополнения».
+- L4: в Android 14 и более поздних версиях установка GitHub APK поверх установки Play может отображать «обновление из этого источника» Android? подсказка (обновить владельца). Одна строка в примечаниях к установке README.
+- L5: `play-upload.py publish()` (живая последовательность API) не имеет теста. Добавьте один с поддельным `urlopen`: пять вызовов по порядку, удаление при неудачном обновлении трека, удаление после фиксации не производится.
+- L9: `check-installed.sh` с `CYT_FLAVOUR=play` запускает проверки схемы APK (v2, v3, v1 выключены) на базе, подписанной Play APK; Подписание Play может не добавлять v3. Для игры проверьте сертификат подписывающего лица по `docs/release-signer.sha256` вместо схем.
+- L10: CI называет неподписанный пакет `$NAME-play-unsigned.aab`, релиз-он-форж `$NAME-unsigned.aab`; выровняйте их.
+- L11: разрешение на имя и идентификаторы пакетов связано с README этого репозитория; короткая строка самого вышестоящего автора (также подтверждающая лицензию на обои «Аврора») подойдет и для рецензентов F-Droid.
+- L15: в коде и документации приведены разделы и решения плана магазина (D2, D3), которых нет в репозитории; добавьте короткую запись DECISIONS (варианты магазина, KeepUpdatesOn, один ключ подписи и почему), чтобы эти ссылки разрешались.

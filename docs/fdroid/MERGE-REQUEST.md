@@ -11,35 +11,24 @@ that is no longer true and tick the rest as it becomes true: the 3-month mark or
 hash in the metadata, only the newest build entry kept, and the pipeline.
 -->
 
-# fdroiddata merge request: New app: Clean Your TV
+# Запрос на слияние fdroiddata: Новое приложение: Clean Your TV
 
-The text below goes into the "New App" merge request on
-[fdroiddata](https://gitlab.com/fdroid/fdroiddata), together with `metadata/tv.cleanyour.app.yml`
-(the draft is [tv.cleanyour.app.yml](tv.cleanyour.app.yml) next to this file). It follows the
-current template (`.gitlab/merge_request_templates/Default.md`) section for section, with every
-checklist line kept as it is; only the template's HTML comments and the `Closes rfp#` line (there
-is no RFP issue) are left out.
+Текст ниже попадает в мерж-реквест «Новое приложение» на [fdroiddata](https://gitlab.com/fdroid/fdroiddata) вместе с `metadata/tv.cleanyour.app.yml` (черновик — [tv.cleanyour.app.yml](tv.cleanyour.app.yml) рядом с этим файлом). Он соответствует разделу за разделом текущего шаблона (`.gitlab/merge_request_templates/Default.md`), при этом каждая строка контрольного списка сохраняется как есть; опущены только HTML-комментарии шаблона и строка `Closes rfp#` (нет проблем с запросом предложений).
 
-Before submitting:
+Перед отправкой:
 
-1. Tag the release, publish its signed APK on GitHub, and check that the `fdroid-check` workflow
-   passed on that tag with "match" (`gh workflow run fdroid.yml --ref vX.Y.Z` after the Release
-   is published).
-2. In the metadata, keep only the newest build entry, replace its `commit: vX.Y.Z` with the full
-   commit hash of the tag (`fdroid rewritemeta` also drops the placeholder comment above it), and
-   check that CurrentVersion and CurrentVersionCode match it.
-3. Run `fdroid readmeta`, `fdroid rewritemeta tv.cleanyour.app` and `fdroid lint tv.cleanyour.app`
-   in the fdroiddata fork.
-4. Commit only `metadata/tv.cleanyour.app.yml` on a new, unprotected branch of the fork, with the
-   message `New app: Clean Your TV`, then paste the title and description below.
+1. Пометьте релиз, опубликуйте его подписанный APK на GitHub и проверьте, что рабочий процесс `fdroid-check` передал этот тег с помощью «соответствия» (`gh workflow run fdroid.yml --ref vX.Y.Z` после публикации релиза).
+2. В метаданных оставьте только самую новую запись сборки, замените ее `commit: vX.Y.Z` полным хэшем фиксации тега (`fdroid rewritemeta` также удаляет комментарий-заполнитель над ней) и проверьте, что CurrentVersion и CurrentVersionCode соответствуют ей.
+3. Запустите `fdroid readmeta`, `fdroid rewritemeta tv.cleanyour.app` и `fdroid lint tv.cleanyour.app` в вилке fdroiddata.
+4. Зафиксируйте только `metadata/tv.cleanyour.app.yml` в новой, незащищенной ветке форка с сообщением `New app: Clean Your TV`, затем вставьте заголовок и описание ниже.
 
-Title:
+Название:
 
 ```
 New app: Clean Your TV
 ```
 
-Description (paste from the next line down to `/label`):
+Описание (вставить со следующей строки до `/label`):
 
 ```markdown
 ## Abstract for new app inclusion

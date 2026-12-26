@@ -1,132 +1,44 @@
-# W9 decisions: release, CI, e2e, perf, runbook
+# Решения W9: выпуск, CI, e2e, perf, runbook
 
-Stream W9, 2026-10-19. Built against product spec section 5 as fixed by gate R0 and W1's tree.
-No frozen signature changed and no RFC was needed.
+Стрим W9, 19 октября 2026 г. Построено в соответствии с разделом 5 спецификации продукта, зафиксированным воротами R0 и деревом W1. Замороженная подпись не изменилась, и RFC не потребовался.
 
-## What W9 delivers and where
+## Что предоставляет W9 и где
 
-| Deliverable | Files |
+| Результат | Файлы |
 | :- | :- |
-| TV e2e harness | `e2e/` (`:e2e`): `test` source set in `check`; `emulatorTest` source set with `TvE2eSuite` |
-| Emulator sessions | `docker/emulator/Dockerfile`, `scripts/emulator-session.sh` (any KVM host or CI), `scripts/emulator-on-forge.sh` (forge), `scripts/emulator-smoke.sh` |
-| e2e fixtures | `e2e/fixtures/crashing-launcher/` (S10), `scripts/build-e2e-fixtures.sh` (that plus the upstream launcher at the pinned commit) |
-| Benchmarks | `:benchmark` (`StartupBenchmark`, `BaselineProfileGenerator`), build-logic `cleanyourtv.android.benchmark`, the app's `benchmark` build type |
-| Reproducible release | `docker/repro/Dockerfile`, `scripts/repro-build.sh`, `scripts/sign-and-compare.sh`, `scripts/build-internal-apk.sh` (forge), `.github/workflows/release.yml` |
-| APK and device assertions | `scripts/check-apk.py` (aapt2, apksigner), `scripts/check-installed.sh` (dumpsys, pulled APK) |
-| Redaction check | `scripts/check-redaction.py`, `scripts/tests/test_check_redaction.py` |
-| Nightly | `.github/workflows/nightly.yml`, `scripts/dependency-report.py` |
-| SBOM | `scripts/sbom.py` (CycloneDX 1.5 from the release runtime classpath and the verification hashes) |
-| Dependency verification | `gradle/verification-metadata.xml`, `scripts/update-verification-metadata.sh`, `scripts/verification/resolve-catalog.init.gradle.kts` |
-| Runbook | `docs/runbook-0.1.md` |
+| ТВ e2e жгут | `e2e/` (`:e2e`): источник `test` установлен в `check`; `emulatorTest` исходный набор с `TvE2eSuite` |
+| Сеансы эмулятора | `docker/emulator/Dockerfile`, `scripts/emulator-session.sh` (любой KVM-хост или CI), `scripts/emulator-on-forge.sh` (подделка), `scripts/emulator-smoke.sh` |
+| светильники e2e | `e2e/fixtures/crashing-launcher/` (S10), `scripts/build-e2e-fixtures.sh` (плюс вышестоящий модуль запуска в закрепленном коммите) |
+| Тесты | `:benchmark` (`StartupBenchmark`, `BaselineProfileGenerator`), логика сборки `cleanyourtv.android.benchmark`, тип сборки приложения `benchmark` |
+| Воспроизводимый выпуск | `docker/repro/Dockerfile`, `scripts/repro-build.sh`, `scripts/sign-and-compare.sh`, `scripts/build-internal-apk.sh` (кузница), `.github/workflows/release.yml` |
+| APK и утверждения устройства | `scripts/check-apk.py` (aapt2, apksigner), `scripts/check-installed.sh` (dumpsys, вытащил APK) |
+| Проверка редактирования | `scripts/check-redaction.py`, `scripts/tests/test_check_redaction.py` |
+| Ночью | `.github/workflows/nightly.yml`, `scripts/dependency-report.py` |
+| СБОМ | `scripts/sbom.py` (CycloneDX 1.5 из пути к классам среды выполнения выпуска и проверочных хэшей) |
+| Проверка зависимостей | `gradle/verification-metadata.xml`, `scripts/update-verification-metadata.sh`, `scripts/verification/resolve-catalog.init.gradle.kts` |
+| Ранбук | `docs/runbook-0.1.md` |
 
-## Decisions taken inside W9
+## Решения, принятые внутри W9
 
-- D-W9-1 Forge has `/dev/kvm` (AMD, `svm`), 12 cores and about 7 GB free beside the model server.
-  The API 28 Android TV emulator runs there in a container capped at 3 GB (`--memory 3g
-  --memory-swap 3g`), holding the same host lock as `build-on-forge.sh`, so no Gradle build runs
-  beside it. Guest RAM 1024 MB, the Mi TV 4A's. Gradle compiles the harness and builds the fixture
-  APKs before the emulator boots and is stopped before it; the scenario JVM gets a 384 MB heap.
-  Every session is torn down by trap (emulator killed through its console, container removed,
-  remote checkout deleted). Cold boot takes about 30 s with `-no-snapshot -wipe-data`. The
-  emulator SDK (3.7 GB with the API 28 image) lives in its own volume `cyt-emulator-sdk`, so the
-  shared build SDK volume is untouched.
-- D-W9-2 The harness talks to the emulator's adb port (console port + 1, `127.0.0.1:5555`), which
-  speaks the ADB protocol over TCP like a TV with network debugging on (ARCHITECTURE 6.6).
-  `adb tcpip 5555` is not used: on the API 28 TV image it restarts adbd without a guest TCP
-  listener. The host adb server and the harness are served at the same time.
-- D-W9-3 The API 28 Android TV image (`sdk_google_atv_x86`, r10) is a userdebug build with
-  `ro.adb.secure=0`: adbd answers CNXN without AUTH, so the emulator cannot exercise the Allow
-  dialog or the AUTH signature path. Those stay with the fake adbd (W2) and the Mi TV session.
-  The harness still signs with the host key when a device asks (`AdbdProbe`, tested in `check`
-  against an in-process adbd that verifies the signature). The image has the setupwraith package
-  and two HOME claimants (`tvlauncher`, `leanbacklauncher`), so the takeover scenarios meet the
-  same quirks as a real Google Android TV.
-- D-W9-4 The oracle is the platform's own adb client (`HostAdb`), never our code: scenarios drive
-  `:adb:session`, `:core:probe`, `:core:planner` and `:core:engine`, then ask `HostAdb` whether
-  the TV agrees. It also does setup the app never does (installing fixtures, clean-up).
-- D-W9-5 Scenarios are written against the frozen interfaces only. The single meeting point with
-  the implementations is `E2eWiring` (each function returns null until its stream merges); a null
-  piece, or a frozen stub that still throws `TODO("Wn")`, makes the scenario skipped with
-  "PENDING: <piece>", never passed. nightly.yml lists the PENDING lines in the job summary.
-- D-W9-6 Timing numbers (connect, probe, debloat per package scaled to 40, push MB/s, watchdog
-  restore time, startup) are recorded against the ARCHITECTURE 4 rows as JSON lines
-  (`timings-api<N>.jsonl`) and never fail a run in 0.1 (PRODUCT-SPEC 7.2). Two numbers are
-  assertions because they are properties, not speeds: the probe uses fewer than 10 shell calls
-  (W4's definition of done) and the watchdog does not restore before 100 s.
-- D-W9-7 The S10 fixture is a launcher with package `com.gathin.tvhome` that starts normally by
-  name (so the takeover precondition `am start -W` passes) and throws when started as HOME, the
-  failure the guarded section must survive. Plain Java, no AndroidX, debug signed by the building
-  machine; its signer digest is read with apksig at run time.
-- D-W9-8 Until W5's bundled launcher is wired, install and theme scenarios use the upstream
-  launcher built from the submodule at the pinned commit with its own wrapper (Gradle 8.9, AGP
-  8.5.2), as upstream builds it.
-- D-W9-9 Reproducible release: the input is `git archive` of the tag plus the submodule at the
-  commit the tag pins (no `.git`, no working files), unpacked at `/src` in both builds. Build A
-  uses the shared Gradle cache, build B an empty Gradle home of its own, so a poisoned cache
-  cannot hide a difference; both run without build cache or configuration cache. The unsigned
-  outputs must be byte identical; then A is signed and `apksigcopier compare` checks it against B.
-  The app's release build type now sets `vcsInfo.include = false`, so a clone and an archive
-  build the same bytes. `SOURCE_DATE_EPOCH` is the tagged commit's time.
-- D-W9-10 Signing happens after the comparison, outside Gradle: the key never enters a build
-  container. On forge the keystore and its password file are streamed over ssh into a tmpfs of
-  the signing container and vanish with it; in CI they come from the `release` environment's
-  secrets into `/dev/shm`. v2 and v3, v1 off; a rotation lineage is passed when one exists (the
-  first key has none). apksigner gets `--min-sdk-version 24` because with 28 it writes v3 alone
-  (Android 9 verifies v3 itself) while 7.3 asks for v2 and v3, and `--alignment-preserved` so the
-  signed zip is the built zip plus the signing block, which `apksigcopier compare` needs. The
-  password file is passed once (`--ks-pass`): given twice, apksigner reads the key password from
-  its second line. Verification uses `--min-sdk-version 24` too, else `apksigner verify` checks
-  only v3 and prints v2 as false. The app release key does not exist yet: the user generates it
-  offline (runbook section F); `--test-key` proves the pipeline with a throwaway key generated in
-  the container and names every output `...-TESTKEY-not-for-distribution`.
-- D-W9-11 `check-apk.py` counts exported components the way the manifest declares them. The
-  ProfileInstaller receiver is exported behind `android.permission.DUMP` (only the shell and the
-  system hold it) and is reported beside the count, not in it. androidx.core's own
-  `tv.cleanyour.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` (signature level) is accepted next
-  to the D16 set. Both are for the R6 reviewer to confirm.
-- D-W9-12 SBOM without a Gradle plugin: `scripts/sbom.py` turns `:app:dependencies
-  --configuration releaseRuntimeClasspath` plus the verification metadata's SHA-256 values into
-  CycloneDX 1.5, deterministic (sorted, timestamp from `SOURCE_DATE_EPOCH`). A CycloneDX plugin
-  would have added build dependencies to verify and a moving part to the release build.
-- D-W9-13 Dependency verification (sha256, signatures off) covers every configuration the build
-  paths resolve (check, debug, release and benchmark APKs, the benchmark test APK, the e2e
-  scenarios, the SBOM classpath) plus every library in the version catalog, resolved leniently by
-  an init script, so streams that start using a catalogued library at merge do not trip it.
-  A new or bumped dependency needs `scripts/update-verification-metadata.sh` in the same change.
-  The fixture builds (`e2e/fixtures/crashing-launcher`, the upstream launcher) are separate builds
-  without verification; they are test inputs, never shipped. The update script runs with
-  `--refresh-dependencies` and no caches: a warm build takes the settings plugin (foojay) and the
-  build-logic classpath from its caches without recording them, and the first clean release build
-  then failed on `kotlinx-coroutines-bom-1.8.0.pom` until they were recorded.
-- D-W9-14 `:benchmark` is `com.android.test` with only the `benchmark` variant enabled, against
-  the app's `benchmark` build type (release code, R8, debug signed, `profileable shell`). The
-  baseline profile is generated by `BaselineProfileRule` and copied into
-  `app/src/main/baseline-prof.txt` by nightly.yml as a pull request; the
-  `androidx.baselineprofile` Gradle plugin is not applied, so no extra app variants exist and
-  release builds read only the committed file.
-- D-W9-15 The emulator e2e and the macrobenchmark run in nightly CI as well as on forge; on forge
-  only short API 28 sessions run (one at a time, by hand). API 34 runs in nightly only.
+- D-W9-1 Forge имеет `/dev/kvm` (AMD, `svm`), 12 ядер и около 7 ГБ свободного места рядом с сервером модели. Эмулятор API 28 Android TV работает там в контейнере, ограниченном 3 ГБ (`--memory 3g --memory-swap 3g`), удерживая ту же блокировку хоста, что и `build-on-forge.sh`, поэтому никакая сборка Gradle не запускается рядом с ним. Гостевая оперативная память 1024 МБ, у Mi TV 4A. Gradle компилирует программу и создает APK-файлы приспособлений перед загрузкой эмулятора и останавливается перед ней; сценарий JVM получает кучу размером 384 МБ. Каждый сеанс прерывается ловушкой (эмулятор закрывается через консоль, контейнер удаляется, удаленная проверка удаляется). Холодная загрузка занимает около 30 с при использовании `-no-snapshot -wipe-data`. Эмулятор SDK (3,7 ГБ с образом API 28) находится в собственном томе `cyt-emulator-sdk`, поэтому общий том сборки SDK остается нетронутым.
+- D-W9-2 Жгут подключается к порту adb эмулятора (консольный порт + 1, `127.0.0.1:5555`), который использует протокол ADB через TCP, как телевизор с включенной сетевой отладкой (АРХИТЕКТУРА 6.6). `adb tcpip 5555` не используется: на ТВ-образе API 28 перезапускает adbd без гостевого прослушивателя TCP. Хост-сервер adb и жгут обслуживаются одновременно.
+- D-W9-3 Образ API 28 Android TV (`sdk_google_atv_x86`, r10) представляет собой сборку пользовательской отладки с `ro.adb.secure=0`: adbd отвечает на CNXN без AUTH, поэтому эмулятор не может использовать диалоговое окно «Разрешить» или путь подписи AUTH. Те остаются с поддельным adbd (W2) и сеансом Mi TV. Привязка по-прежнему подписывает ключ хоста, когда устройство запрашивает (`AdbdProbe`, проверено в `check` на внутрипроцессном adbd, который проверяет подпись). В образе есть пакет setupwraith и два претендента HOME (`tvlauncher`, `leanbacklauncher`), поэтому сценарии поглощения имеют те же особенности, что и реальные Google Android TV.
+- D-W9-4 Оракул — это собственный клиент adb платформы (`HostAdb`), а не наш код: сценарии управляют `:adb:session`, `:core:probe`, `:core:planner` и `:core:engine`, а затем спрашивают `HostAdb`, согласен ли телевизор. Он также выполняет настройку, которую приложение никогда не выполняет (установка приборов, очистка).
+- D-W9-5 Сценарии записываются только для замороженных интерфейсов. Единственная точка встречи с реализациями — `E2eWiring` (каждая функция возвращает значение null до тех пор, пока ее поток не объединится); нулевой фрагмент или замороженная заглушка, которая все еще выдает `TODO("Wn")`, приводит к тому, что сценарий пропускается с надписью «ОЖИДАНИЕ: <piece>» и никогда не проходит. Nightly.yml перечисляет ОЖИДАЮЩИЕ строки в сводке задания.
+- D-W9-6 Временные значения (подключение, проверка, разблокировка на пакет, масштабированные до 40, передача МБ/с, время восстановления сторожевого таймера, запуск) записываются в строках ARCHITECTURE 4 как строки JSON (`timings-api<N>.jsonl`) и никогда не приводят к сбою при запуске в 0.1 (PRODUCT-SPEC 7.2). Два числа являются утверждениями, поскольку они являются свойствами, а не скоростями: зонд использует менее 10 вызовов оболочки (определение готовности в W4), а сторожевой таймер не восстанавливается раньше, чем через 100 с.
+- D-W9-7 Устройство S10 представляет собой средство запуска с пакетом `com.gathin.tvhome`, которое обычно запускается по имени (поэтому выполняется предварительное условие захвата `am start -W`) и выдает при запуске как HOME, отказ, который должен пережить охраняемый раздел. Обычный Java, без AndroidX, отладка, подписанная сборочной машиной; его дайджест подписывающего лица считывается с помощью apksig во время выполнения.
+- D-W9-8 Пока встроенная программа запуска W5 не подключена, сценарии установки и темы используют вышестоящую программу запуска, созданную из подмодуля в закрепленном коммите с собственной оболочкой (Gradle 8.9, AGP 8.5.2), поскольку вышестоящая версия ее собирает.
+- D-W9-9 Воспроизводимый выпуск: входные данные — `git archive` тега плюс подмодуль при фиксации выводов тега (нет `.git`, нет рабочих файлов), распакованный в `/src` в обеих сборках. Сборка A использует общий кеш Gradle, сборка B — собственный пустой дом Gradle, поэтому отравленный кеш не может скрыть разницу; оба работают без кэша сборки или кэша конфигурации. Беззнаковые выходные данные должны быть идентичными по байтам; затем A подписывается, и `apksigcopier compare` проверяет его на соответствие B. Тип сборки выпуска приложения теперь устанавливает `vcsInfo.include = false`, поэтому клон и архив создают одни и те же байты. `SOURCE_DATE_EPOCH` — время отмеченного коммита.
+- D-W9-10 Подписание происходит после сравнения, за пределами Gradle: ключ никогда не попадает в контейнер сборки. В Forge хранилище ключей и файл паролей передаются через ssh в tmpfs подписывающего контейнера и исчезают вместе с ним; в CI они приходят из секретов среды `release` в `/dev/shm`. v2 и v3, v1 выключены; линия ротации передается, если она существует (у первого ключа ее нет). apksigner получает `--min-sdk-version 24`, потому что с 28 он записывает только v3 (Android 9 проверяет саму v3), в то время как 7.3 запрашивает v2 и v3, и `--alignment-preserved`, поэтому подписанный zip-файл — это встроенный zip-архив плюс блок подписи, который нужен `apksigcopier compare`. Файл паролей передается один раз (`--ks-pass`): если передать его дважды, apksigner считывает ключевой пароль из второй строки. При проверке также используется `--min-sdk-version 24`, иначе `apksigner verify` проверяет только v3 и печатает v2 как ложный. Ключ выпуска приложения еще не существует: пользователь создает его в автономном режиме (раздел F Runbook); `--test-key` подтверждает конвейер с помощью одноразового ключа, сгенерированного в контейнере, и называет каждый выход `...-TESTKEY-not-for-distribution`.
+- D-W9-11 `check-apk.py` подсчитывает экспортированные компоненты так, как они объявлены в манифесте. Приемник ProfileInstaller экспортируется за `android.permission.DUMP` (его содержат только оболочка и система) и сообщается рядом со счетчиком, а не в нем. Собственный `tv.cleanyour.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` (уровень подписи) androidx.core принимается рядом с набором D16. Оба должны подтвердить рецензент R6.
+- D-W9-12 SBOM без плагина Gradle: `scripts/sbom.py` превращает `:app:dependencies --configuration releaseRuntimeClasspath` плюс значения SHA-256 метаданных проверки в CycloneDX 1.5, детерминированный (отсортированный, временная метка от `SOURCE_DATE_EPOCH`). Плагин CycloneDX добавил бы зависимости сборки для проверки и движущуюся часть к сборке выпуска.
+- D-W9-13 Проверка зависимостей (sha256, сигнатуры отключены) охватывает каждую конфигурацию, которую разрешают пути сборки (проверка, отладка, выпуск и тестирование APK, эталонный тест APK, сценарии e2e, путь к классам SBOM), а также каждую библиотеку в каталоге версий, мягко разрешаемую сценарием инициализации, поэтому потоки, которые начинают использовать каталогизированную библиотеку при слиянии, не срабатывают. Для новой или измененной зависимости требуется `scripts/update-verification-metadata.sh` в том же изменении. Сборки приспособлений (`e2e/fixtures/crashing-launcher`, вышестоящая программа запуска) представляют собой отдельные сборки без проверки; это тестовые входные данные, которые никогда не поставлялись. Сценарий обновления выполняется с `--refresh-dependencies` и без кешей: теплая сборка берет плагин настроек (foojay) и путь к классам логики сборки из своих кешей, не записывая их, а затем первая сборка чистого выпуска завершилась неудачей `kotlinx-coroutines-bom-1.8.0.pom`, пока они не были записаны.
+- D-W9-14 `:benchmark` — это `com.android.test`, только с включенным вариантом `benchmark`, в соответствии с типом сборки приложения `benchmark` (код выпуска, R8, подпись отладки, `profileable shell`). Базовый профиль генерируется `BaselineProfileRule` и копируется в `app/src/main/baseline-prof.txt` с помощью nightly.yml в качестве запроса на включение; Плагин `androidx.baselineprofile` Gradle не применяется, поэтому дополнительных вариантов приложения не существует, а сборки выпуска считывают только зафиксированный файл.
+- D-W9-15 Эмулятор e2e и макротест запускаются как в ночной CI, так и в Forge; на forge выполняется только короткие API 28 сеансов (по одному, вручную). API34 пробега только ночью.
 
-## Evidence
+## Доказательства
 
-- 2026-10-19, forge, `scripts/emulator-on-forge.sh run 28`: boot 30 s; the e2e fixtures built
-  inside the session container before boot (upstream launcher sha256 `d2b89c57...4170`, crashing
-  launcher `c14173ba...c32c`, both build outputs, not committed); `TvE2eSuite`: S00 4 of 4 passed
-  (oracle sees the emulator; CNXN on `127.0.0.1:5555`, banner `device::...features=stat_v2,cmd,shell_v2`,
-  maxPayload 262144, the echo stream round trip, connect 9 ms; two concurrent connections; W1's
-  `AdbKeyFormat` produces exactly the public key line the platform's adb wrote for the same key),
-  17 scenarios PENDING on W2 to W5; container, emulator and remote checkout gone afterwards.
-- The API 28 image's package list and HOME resolution are kept as
-  `e2e/src/emulatorTest/resources/captures/` (67 packages, no device identifiers: it is an SDK image).
-- 2026-10-19, forge: strict dependency verification on. `check assembleDebug :app:assembleRelease
-  :app:checkApkSizeRelease :benchmark:assembleBenchmark :e2e:emulatorTestClasses` green with the
-  metadata (739 components). Tamper test: one changed hex digit in the recorded sha256 of
-  `junit-4.13.2.jar` made `:core:model:compileTestKotlin` fail with "Dependency verification
-  failed ... junit-4.13.2.jar" (SECURITY 6.4 item 8, T-S4); the file was restored.
-- 2026-10-19, forge: `scripts/build-internal-apk.sh <tag> --test-key` from a scratch clone with a
-  throwaway tag (no tag was created in the shared repository): build A (shared cache) 21 s, build B
-  (empty Gradle home) 3 min 50 s, both unsigned APKs `2dc31b81...9ee3`, byte identical;
-  `apksigcopier compare: match`; signed v2 and v3, v1 off; signed APK sha256 `7d397d95...6ade`
-  printed and written to the release notes. `check-apk.py` passes 12 of 15: the three failures are
-  the skeleton manifest W8 has not written yet (D16 permissions, network security config, the one
-  exported launcher activity), so the gate works and the APK is correctly "not releasable".
+- 19 октября 2026 г., кузница, `scripts/emulator-on-forge.sh run 28`: загрузка 30 с; приспособления e2e, встроенные внутри контейнера сеанса перед загрузкой (восходящая программа запуска sha256 `d2b89c57...4170`, сбой программы запуска `c14173ba...c32c`, оба вывода сборки, не зафиксированы); `TvE2eSuite`: S00 4 из 4 пройдено (оракул видит эмулятор; CNXN на `127.0.0.1:5555`, баннер `device::...features=stat_v2,cmd,shell_v2`, maxPayload 262144, обратный поток эхо-потока, подключение 9 мс; два одновременных соединения; `AdbKeyFormat` W1 создает именно ту строку открытого ключа, которую adb платформы написал для того же ключа), 17 сценариев В ОЖИДАНИИ на W2–W5; контейнер, эмулятор и удаленная проверка впоследствии исчезли.
+- Список пакетов изображения API28 и разрешение HOME сохраняются как `e2e/src/emulatorTest/resources/captures/` (67 пакетов, без идентификаторов устройств: это изображение SDK).
+- 19 октября 2026 г., forge: включена строгая проверка зависимостей. `check assembleDebug :app:assembleRelease :app:checkApkSizeRelease :benchmark:assembleBenchmark :e2e:emulatorTestClasses` зеленый с метаданными (739 компонентов). Тест на несанкционированный доступ: одна измененная шестнадцатеричная цифра в записанном sha256 из `junit-4.13.2.jar` привела к сбою `:core:model:compileTestKotlin` с сообщением «Проверка зависимости не удалась... junit-4.13.2.jar» (БЕЗОПАСНОСТЬ 6.4, пункт 8, T-S4); файл был восстановлен.
+- 19 октября 2026 г., forge: `scripts/build-internal-apk.sh <tag> --test-key` с нуля клон с одноразовым тегом (в общем репозитории тег не был создан): сборка A (общий кеш) 21 с, сборка B (пустой Gradle домашний) 3 мин 50 с, оба неподписанных APK `2dc31b81...9ee3`, байты идентичны; `apksigcopier compare: match`; подписаны v2 и v3, v1 офф; подписано APK sha256 `7d397d95...6ade` распечатано и записано в примечаниях к выпуску. `check-apk.py` проходит 12 из 15: три ошибки — это скелетный манифест, который W8 еще не написал (разрешения D16, конфигурация сетевой безопасности, одно экспортированное действие запуска), поэтому шлюз работает, а APK правильно «не высвобождается».

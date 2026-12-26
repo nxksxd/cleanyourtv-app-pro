@@ -1,143 +1,57 @@
-# W5 decisions: trust, module index, downloads, launcher pin
+# Решения W5: доверие, индекс модуля, загрузки, PIN-код лаунчера
 
-Stream W5, 2026-10-19. Built against product spec section 5.11 and 5.13 as frozen by gate R0. No
-frozen signature changed; no RFC was needed.
+Стрим W5, 19 октября 2026 г. Создано в соответствии с разделами 5.11 и 5.13 спецификаций продукта, замороженными воротами R0. Ни одна замороженная подпись не изменилась; никакой RFC не требовался.
 
-## What lives where
+## Что где живет
 
-| Piece | Module | Notes |
+| кусок | Модуль | Примечания |
 | :- | :- | :- |
-| `Ed25519Minisign` (`Minisign`) | `:core:trust` | minisign verify with Bouncy Castle's lightweight Ed25519 and BLAKE2b; adapted from the spike's S8 code by the same author; bounded inputs |
-| `KeysFile`, `IndexDocument` | `:core:trust` | strict schema 1 readers for `keys.json` and `index.json` (formats in the KDoc-style comments of each file) |
-| `MinisignIndexVerifier` (`IndexVerifier`) | `:core:trust` | the chain of trust and the fixed failure order (below) |
-| `TrustRoots`, `PinnedLauncher`, `BundledLauncherPin` (`LauncherPin`) | `:core:trust` | compiled anchors: index root key, bundled keys sequence, launcher pin |
-| `DownloadHosts` | `:core:trust` | the D41 host allowlist, used by the index reader, the artifact fetcher and the HTTP client |
-| `IndexRegistry` (`Registry`) | `:core:registry` | the index state machine |
-| `ResumableArtifactFetcher` (`ArtifactFetcher`) | `:core:registry` | sha256 and size while streaming, Range plus If-Range resume, optional signer check |
-| `UrlConnectionFetcher` (`HttpFetcher`) | `:core:registry` | see D-W5-1 |
-| `DiskBlobStore` (`BlobStore`, `PartialStore`) | `:core:registry` | content-addressed cache, LRU by mtime, 300 MB cap; see D-W5-1 |
-| `FileBlobStore`, `BundledAssets` | `:android:platform` | `DiskBlobStore` over `cacheDir/artifacts`, `filesDir/bundled` and `assets/bundled/` |
-| `PackageManagerApkInspector` (`ApkInspector`), `SignerDigests` | `:android:platform` | `GET_SIGNING_CERTIFICATES`, Android 9 `GET_SIGNATURES` fallback |
-| Launcher APK, seed index, keys | `android/platform/src/main/assets/bundled/` | `cleanyourtv-launcher.apk`, `index.json(.minisig)`, `keys.json(.minisig)` |
-| `scripts/build-launcher-on-forge.sh`, `scripts/sign-seed-index.py` | `scripts/` | launcher build and signing; seed re-dating and signing |
+| `Ed25519Minisign` (`Minisign`) | `:core:trust` | проверка мини-подписи с помощью облегченных Ed25519 и BLAKE2b от Bouncy Castle; адаптировано из кода спайка S8 того же автора; ограниченные входы |
+| `KeysFile`, `IndexDocument` | `:core:trust` | считыватели строгой схемы 1 для `keys.json` и `index.json` (форматы в комментариях в стиле KDoc каждого файла) |
+| `MinisignIndexVerifier` (`IndexVerifier`) | `:core:trust` | цепочка доверия и фиксированный порядок отказа (ниже) |
+| `TrustRoots`, `PinnedLauncher`, `BundledLauncherPin` (`LauncherPin`) | `:core:trust` | скомпилированные привязки: корневой ключ индекса, последовательность связанных ключей, пин-код запуска |
+| `DownloadHosts` | `:core:trust` | список разрешенных хостов D41, используемый программой чтения индекса, сборщиком артефактов и клиентом HTTP |
+| `IndexRegistry` (`Registry`) | `:core:registry` | индексный конечный автомат |
+| `ResumableArtifactFetcher` (`ArtifactFetcher`) | `:core:registry` | sha256 и размер во время потоковой передачи, возобновление диапазона и If-Range, дополнительная проверка подписывающего лица |
+| `UrlConnectionFetcher` (`HttpFetcher`) | `:core:registry` | см. D-W5-1 |
+| `DiskBlobStore` (`BlobStore`, `PartialStore`) | `:core:registry` | кэш с адресацией по содержимому, LRU по mtime, ограничение 300 МБ; см. D-W5-1 |
+| `FileBlobStore`, `BundledAssets` | `:android:platform` | `DiskBlobStore` больше `cacheDir/artifacts`, `filesDir/bundled` и `assets/bundled/` |
+| `PackageManagerApkInspector` (`ApkInspector`), `SignerDigests` | `:android:platform` | `GET_SIGNING_CERTIFICATES`, Android 9 `GET_SIGNATURES` запасной вариант |
+| Лаунчер APK, сид-индекс, ключи | `android/platform/src/main/assets/bundled/` | `cleanyourtv-launcher.apk`, `index.json(.minisig)`, `keys.json(.minisig)` |
+| `scripts/build-launcher-on-forge.sh`, `scripts/sign-seed-index.py` | `scripts/` | сборка и подписание лаунчера; повторная датировка и подписание семени |
 
-## Decisions
+## Решения
 
-- D-W5-1 `UrlConnectionFetcher` and the blob store logic (`DiskBlobStore`) are pure `java.net` and
-  `java.io`, so they live in `:core:registry` and are tested on the JVM (a real HTTPS server, a real
-  directory). `:android:platform` holds only what needs Android: `FileBlobStore` (directories and
-  assets) and `PackageManagerApkInspector`. CONTRIBUTING lists all three under `:android:platform`;
-  the ownership is unchanged (W5), only the module is lower.
-- D-W5-2 Verifier order, one F9 copy line each: keys file (root signature, shape, not older than the
-  bundled keys sequence) `BAD_KEYS_FILE`; index signature key revoked `REVOKED_KEY`, not listed (the
-  root included: it signs `keys.json` only) `UNKNOWN_KEY`, not verifying (including an edited trusted
-  comment) `BAD_SIGNATURE`; index shape `MALFORMED`; sequence lower than the last accepted
-  `ROLLBACK` (equal is accepted, a refetch of the same index); now at or past `expires` `EXPIRED`.
-- D-W5-3 `nowMs = MinisignIndexVerifier.VERIFY_IGNORING_EXPIRY` checks signatures, keys and shape
-  but not expiry. The registry uses it to re-check stored and bundled copies and then decides
-  staleness itself, so an expired copy is still shown ("may be out of date") rather than lost.
-- D-W5-4 Staleness is the index's own expiry: `Ready.stale` is true at or after `expires`.
-  `IndexState.installableIndex(nowMs)` returns the index only for `Ready`, not stale and before its
-  expiry at `nowMs` (the stale flag is fixed when the state is published, so the expiry is checked
-  again at the call; `IndexRegistry.installableIndex()` does this with the registry's clock); a stale list, or
-  the last list behind a `Failed` state, is shown (`shownIndex()`) but not installed from. This is
-  SECURITY S2's "disables privileged ops until refreshed".
-- D-W5-5 Replays: the index sequence and the keys sequence are high-water marks stored with the
-  cached copy (one atomic document, `registry/index-cache.json`). A fetched `keys.json` older than
-  the accepted one is `BAD_KEYS_FILE` even when root signed, so an old keys file that still lists a
-  since-revoked key as active cannot bring that key back. The keys floor for a fresh install is
-  `TrustRoots.BUNDLED_KEYS_SEQUENCE`.
-- D-W5-6 Revocation: `index.json` `revoked` lists sha256 digests. A module whose signer digest is
-  listed reads as `Tier.REVOKED`; a listed APK digest rules out that version only.
-  `VerifiedIndex.installable(module)` gives the newest version that is neither, and nothing for a
-  `REVOKED` or `QUARANTINED` module. `VerifiedIndex.revocations` stays the raw list, so W8 can check
-  installed packages against it.
-- D-W5-7 `post_install` is parsed for shape and dropped (`ModuleVersion.postInstall` is always
-  empty in 0.1, R0 "deliberately left open").
-- D-W5-8 Index text fields reject control characters and Unicode direction overrides and isolates
-  (a look-alike guard for names on the phone); every URL that is fetched must pass `DownloadHosts`
-  (https, exact host, port 443, no user info); `source` must be https. Limits: index 1 MiB, keys
-  64 KiB, signature 4 KiB, 500 modules, 20 versions, 64 permissions, APK 200 MiB.
-- D-W5-9 Fetcher semantics: an existing blob with the right digest is returned without a request;
-  a partial without an ETag is never resumed (a resume could splice two different files); `200`
-  for a range request (server ignored Range, or If-Range did not match) restarts from byte 0; `416`
-  drops the partial and restarts; a cut stream keeps the partial and resumes up to three times per
-  call and again on the next call. With an inspector, a signer that is not the index's (or an APK
-  the inspector cannot read) is `SIGNER_MISMATCH` and the blob is deleted.
-- D-W5-10 HTTP client: redirects by hand (at most 5), every hop checked against the allowlist before
-  connecting; `Accept-Encoding: identity`; a fixed `User-Agent: Mozilla/5.0` (no phone model, no app
-  version; the default Android agent names the model). Network errors are `OFFLINE`. A TLS failure
-  (as with a proxy's user CA) is `HTTP_ERROR` with no code, because `FetchFailure` has no TLS case;
-  the copy for it can say the download could not be checked. Adding `FetchFailure.TLS` would be an
-  RFC; not needed for 0.1.
-- D-W5-11 `BlobRef.path` from `FileBlobStore` is always an absolute file path: bundled assets are
-  copied once into `filesDir/bundled/<sha256>`, so the session (W2) can stream any blob from a file.
-- D-W5-12 `PackageManagerApkInspector` refuses (null) an APK with more than one signer or none;
-  `ApkInfo.method` says whether `GET_SIGNING_CERTIFICATES` or the Android 9 `GET_SIGNATURES`
-  fallback produced the digest. With a v3 rotation, the current signer is used; the legacy API
-  would report the oldest certificate, which is why the fallback is named in `method`.
+- D-W5-1 `UrlConnectionFetcher` и логика хранилища BLOB-объектов (`DiskBlobStore`) являются чистыми `java.net` и `java.io`, поэтому они живут в `:core:registry` и тестируются на JVM (настоящем сервере HTTPS, реальном каталоге). `:android:platform` содержит только то, что необходимо Android: `FileBlobStore` (каталоги и ресурсы) и `PackageManagerApkInspector`. CONTRIBUTING перечисляет все три под `:android:platform`; принадлежность без изменений (W5), только модуль ниже.
+- D-W5-2 Порядок проверки, по одной строке копирования F9: файл ключей (корневая подпись, форма, не старше, чем последовательность ключей в комплекте) `BAD_KEYS_FILE`; ключ подписи индекса отозван `REVOKED_KEY`, не указан (включен корень: он подписывает только `keys.json`) `UNKNOWN_KEY`, не проверяется (включая отредактированный доверенный комментарий) `BAD_SIGNATURE`; форма индекса `MALFORMED`; последовательность ниже последней принятой `ROLLBACK` (принимается равная, повторная выборка того же индекса); сейчас на уровне `expires` `EXPIRED` или после него.
+- D-W5-3 `nowMs = MinisignIndexVerifier.VERIFY_IGNORING_EXPIRY` проверяет подписи, ключи и форму, но не срок действия. Реестр использует его для повторной проверки сохраненных и связанных копий, а затем сам определяет устаревание, поэтому копия с истекшим сроком действия по-прежнему отображается («может быть устаревшей»), а не теряется.
+- D-W5-4 Устаревание — это истечение срока действия самого индекса: `Ready.stale` истинно в момент `expires` или после него. `IndexState.installableIndex(nowMs)` возвращает индекс только для `Ready`, не устаревший и до истечения его срока действия в `nowMs` (флаг устаревшего фиксируется при публикации состояния, поэтому срок действия проверяется снова при вызове; `IndexRegistry.installableIndex()` делает это с помощью часов реестра); устаревший список или последний список после состояния `Failed` отображается (`shownIndex()`), но не устанавливается из него. Это функция SECURITY S2, которая «отключает привилегированные операции до обновления».
+- D-W5-5 Повторы: последовательность индексов и последовательность ключей являются высшими метками, хранящимися в кэшированной копии (один атомарный документ, `registry/index-cache.json`). Полученный файл на `keys.json` старше принятого на `BAD_KEYS_FILE`, даже если он подписан пользователем root, поэтому старый файл ключей, в котором ключ, уже отозванный, по-прежнему указан как активный, не может вернуть этот ключ обратно. Минимальный уровень ключей для новой установки — `TrustRoots.BUNDLED_KEYS_SEQUENCE`.
+- Отзыв D-W5-6: `index.json` `revoked` перечисляет дайджесты sha256. Модуль, чей дайджест подписанта указан, читается как `Tier.REVOKED`; список APK дайджеста исключает только эту версию. `VerifiedIndex.installable(module)` дает новейшую версию, которая не является ни тем, ни другим для модуля `REVOKED` или `QUARANTINED`. `VerifiedIndex.revocations` остается необработанным списком, поэтому W8 может проверять установленные пакеты по нему.
+- D-W5-7 `post_install` анализируется на предмет формы и удаляется (`ModuleVersion.postInstall` всегда пусто в 0.1, R0 «намеренно оставлен открытым»).
+- D-W5-8 Индексные текстовые поля отклоняют управляющие символы, а направление Юникода переопределяет и изолирует (подобная защита для имен на телефоне); каждый полученный URL должен пройти `DownloadHosts` (https, точный хост, порт 443, без информации о пользователе); `source` должен быть https. Ограничения: индекс 1 МиБ, ключи 64 КиБ, подпись 4 КиБ, 500 модулей, 20 версий, 64 разрешения, APK 200 МиБ.
+- Семантика D-W5-9 Fetcher: существующий большой двоичный объект с правильным дайджестом возвращается без запроса; частичный файл без ETag никогда не возобновляется (возобновление может объединить два разных файла); `200` для запроса диапазона (сервер игнорирует диапазон или если-диапазон не совпадает) перезапускается с байта 0; `416` удаляет частичный файл и перезапускает; обрезанный поток сохраняет частичный поток и возобновляется до трех раз за вызов и снова при следующем вызове. При использовании инспектора подписывающее лицо, не являющееся индексом (или APK, которое инспектор не может прочитать), имеет значение `SIGNER_MISMATCH`, и большой двоичный объект удаляется.
+- Клиент D-W5-10 HTTP: перенаправления вручную (максимум 5), каждый переход перед подключением проверяется по списку разрешений; `Accept-Encoding: identity`; фиксированный `User-Agent: Mozilla/5.0` (ни модель телефона, ни версия приложения; агент Android по умолчанию называет модель). Сетевые ошибки: `OFFLINE`. Ошибка TLS (как и в случае с пользователем CA прокси) — это `HTTP_ERROR` без кода, поскольку `FetchFailure` не имеет регистра TLS; копия для него может сказать, что загрузку не удалось проверить. Добавление `FetchFailure.TLS` будет RFC; не нужен для 0.1.
+- D-W5-11 `BlobRef.path` из `FileBlobStore` всегда является абсолютным путем к файлу: связанные ресурсы копируются один раз в `filesDir/bundled/<sha256>`, поэтому сеанс (W2) может передавать любой большой двоичный объект из файла.
+- D-W5-12 `PackageManagerApkInspector` отклоняет (ноль) APK с более чем одним подписавшимся или ни с одним; `ApkInfo.method` указывает, создал ли дайджест `GET_SIGNING_CERTIFICATES` или Android 9 `GET_SIGNATURES`. При ротации v3 используется текущая подписывающая сторона; наследие API будет сообщать о самом старом сертификате, поэтому резервный вариант назван в `method`.
 
-## Keys and custody
+## Ключи и опека
 
-- K1 Launcher release key (Q1). RSA 4096, self-signed, `O=cleanyourtv, CN=Clean Your TV launcher`,
-  valid to 2056-10-11, PKCS12, generated 2026-10-19 on the maintainer's machine with OpenSSL, random 33-byte password.
-  Signer certificate sha256 `576418154bec6505bfc709ccaa6ae85b6e09d98eb89f4a25147ca1b4b0505132`.
-  Keystore and password only in the maintainer's offline key store (directory 700,
-  files 600); never in the repo. Signing happens in a throwaway container on the build host: the keystore
-  and password travel over ssh stdin into the container's `/dev/shm` and are removed after signing,
-  so they never touch the build host's disk. The user should keep an offline copy (password manager plus a
-  backup); losing the key means the next launcher build needs another guarded reinstall (D36).
-- K2 Module index keys, DEVELOPMENT ONLY (retired by K2R). minisign 0.12 keys generated 2026-10-19, each
-  encrypted with its own random password: root `EE792DBF95AA99A9` (signs `keys.json`; its public key
-  is compiled in `TrustRoots.INDEX_ROOT_PUBLIC_KEY`) and index key `B63EB88CF5C83556` (signs
-  `index.json`; listed active in `keys.json` sequence 1). Secret keys and passwords only in the
-  maintainer's key store. These keys must be rotated before any public
-  release: a new root generated offline by the owner, a new index key held where the published index
-  is built, a new `keys.json`, a new compiled root and an app update (a root change always needs one).
-- K2R Release module index keys (2026-10-20, before 0.1.0 went public). A new minisign root
-  `692E33AEFDE19BC1` (compiled in `TrustRoots.INDEX_ROOT_PUBLIC_KEY`) and a new index key
-  `0190B42669E69FB0` (active in `keys.json` sequence 1, signed by the new root), each encrypted with
-  its own random password and kept offline with the maintainer, never in CI. The K2 development keys
-  never signed anything a public build trusts. The seed was re-signed at sequence 2 with a 90 day
-  expiry (K3 as amended).
-- K3 The seed index expires 14 days (90 days since K2R, `--days` to change) after it is signed (S2). A build more than 14 days after the
-  last signing ships a stale seed (shown, not installable until a refresh succeeds). Re-date and
-  re-sign with `scripts/sign-seed-index.py index` before an internal build; it raises the sequence.
-- K4 Retro facts in the seed were read from the published release, not copied: release v0.1.0
-  asset `retro-release.apk`, 3,663,466 bytes, sha256
-  `a3bcf445e1062d9e905b1d21b347236a6831e9ace6bfa1e76f9d154acf2d9db8` (downloaded and hashed, and
-  GitHub's asset digest agrees), signer `0202281bb726dbc12b82622dee50a278656128a82204db3cf055f8f5c006e405`
-  (`apksigner verify` printing certificates, one signer, v2), package `io.github.udhaykumarbala.retro`,
-  versionCode 1, versionName 0.1.0, minSdk 26, ABIs arm64-v8a and armeabi-v7a, permissions INTERNET,
-  READ_EXTERNAL_STORAGE and its own DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION (`aapt2 dump badging`).
+- Ключ разблокировки программы запуска K1 (Q1). RSA 4096, самоподписанный, `O=cleanyourtv, CN=Clean Your TV launcher`, действителен до 11.10.2056, PKCS12, сгенерирован 19.10.2026 на компьютере сопровождающего с OpenSSL, случайный 33-байтовый пароль. Сертификат подписывающего лица sha256 `576418154bec6505bfc709ccaa6ae85b6e09d98eb89f4a25147ca1b4b0505132`. Хранилище ключей и пароль только в автономном хранилище ключей сопровождающего (каталог 700, файлы 600); никогда в репо. Подписание происходит в одноразовом контейнере на хосте сборки: хранилище ключей и пароль передаются через стандартный ввод ssh в контейнер `/dev/shm` и удаляются после подписания, поэтому они никогда не касаются диска хоста сборки. Пользователь должен хранить автономную копию (менеджер паролей плюс резервную копию); потеря ключа означает, что следующая сборка программы запуска потребует еще одной защищенной переустановки (D36).
+- Индексные ключи модуля K2, ТОЛЬКО ДЛЯ РАЗРАБОТКИ (убрано K2R). Ключи minisign 0.12, сгенерированные 19 октября 2026 г., каждый из которых зашифрован собственным случайным паролем: корневой `EE792DBF95AA99A9` (знаки `keys.json`; его открытый ключ компилируется в `TrustRoots.INDEX_ROOT_PUBLIC_KEY`) и индексный ключ `B63EB88CF5C83556` (знаки `index.json`; активные в списке `keys.json` в последовательности 1). Секретные ключи и пароли только в хранилище ключей сопровождающего. Эти ключи должны быть заменены перед любым общедоступным выпуском: новый корень, созданный владельцем в автономном режиме, новый ключ индекса, хранящийся там, где создается опубликованный индекс, новый `keys.json`, новый скомпилированный корень и обновление приложения (для изменения корня всегда требуется одно).
+- Индексные ключи модуля K2R Release (20 октября 2026 г., до того, как версия 0.1.0 стала общедоступной). Новый корень мини-подписи `692E33AEFDE19BC1` (скомпилированный в `TrustRoots.INDEX_ROOT_PUBLIC_KEY`) и новый индексный ключ `0190B42669E69FB0` (активный в последовательности `keys.json` 1, подписанный новым корнем), каждый из которых зашифрован собственным случайным паролем и хранится в автономном режиме у сопровождающего, но никогда в CI. Ключи разработки K2 никогда не подписывали ничего, что доверяет общедоступной сборке. Начальное число было повторно подписано в последовательности 2 со сроком действия 90 дней (K3 с поправками).
+- K3 Срок действия начального индекса истекает через 14 дней (90 дней с момента K2R, `--days` для изменения) после его подписания (S2). Сборка, выполненная более чем через 14 дней после последней подписи, отправляет устаревшее начальное значение (показано, его невозможно установить до успешного обновления). Измените дату и повторно подпишите с помощью `scripts/sign-seed-index.py index` перед внутренней сборкой; это повышает последовательность.
+- K4 Ретро-факты в исходном коде были прочитаны из опубликованного релиза, а не скопированы: актив релиза v0.1.0 `retro-release.apk`, 3 663 466 байт, sha256 `a3bcf445e1062d9e905b1d21b347236a6831e9ace6bfa1e76f9d154acf2d9db8` (загружен и хеширован, дайджест активов GitHub согласен), подписывающий `0202281bb726dbc12b82622dee50a278656128a82204db3cf055f8f5c006e405` (`apksigner verify` печать сертификатов, один подписывающий, v2), пакет `io.github.udhaykumarbala.retro`, код версии 1, имя версии 0.1.0, minSdk 26, ABIs Arm64-v8a и Armeabi-v7a, разрешения INTERNET, READ_EXTERNAL_STORAGE и собственный DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION (`aapt2 dump badging`).
 
-## The bundled launcher
+## Входящий в комплект лаунчер
 
-Upstream `github.com/Gathin23/cleanyourtv` at `1bbf0c939fa7d1c0ed91c5fec37ddb57e749a3fd` (main,
-module cards merged), `launcher/` built with its own wrapper (Gradle 8.9, AGP 8.5.2) by
-`./gradlew assembleRelease` in `eclipse-temurin:17-jdk` on forge, under the shared build lock; the
-R8-minified release APK re-signed with K1 (v2 and v3, no v1, no v4). Result: `com.gathin.tvhome`
-versionCode 2, versionName 2.0, 270,885 bytes, sha256
-`26461a1fd802e6f2f3ec2200171dd9bac2cfafe069cc07754464d903216a6897`. `PinnedLauncher` holds these
-values; `:core:trust:verifyLauncherPin` (a JavaExec over the test classpath with apksig) checks
-size, sha256, a valid v2 signature and the single signer digest, runs with `check`, and runs
-before every `:android:platform` build (`preBuild` depends on it). `BundledLauncherPin.bundled()`
-refuses an asset whose bytes are not the pinned ones at run time.
+Восходящий `github.com/Gathin23/cleanyourtv` в `1bbf0c939fa7d1c0ed91c5fec37ddb57e749a3fd` (основной, карты модулей объединены), `launcher/` построен с собственной оболочкой (Gradle 8.9, AGP 8.5.2) `./gradlew assembleRelease` в `eclipse-temurin:17-jdk` в forge, под общей блокировкой сборки; мини-версия R8 APK повторно подписана с K1 (v2 и v3, без v1, без v4). Результат: `com.gathin.tvhome` versionCode 2, versionName 2.0, 270 885 байт, sha256 `26461a1fd802e6f2f3ec2200171dd9bac2cfafe069cc07754464d903216a6897`. `PinnedLauncher` содержит эти значения; `:core:trust:verifyLauncherPin` (JavaExec по тестовому пути к классам с apksig) проверяет размер, sha256, действительную подпись v2 и дайджест единого подписывающего лица, запускается с `check` и запускается перед каждой сборкой `:android:platform` (от этого зависит `preBuild`). `BundledLauncherPin.bundled()` отклоняет ресурс, байты которого не являются закрепленными во время выполнения.
 
-The submodule moved from `7205769` to `1bbf0c9` with it, so W1's fixture count of upstream examples
-went from 26 to 30 (FixturesLoadTest) and W4's profile conversion sees four more examples.
+Вместе с ним подмодуль переместился с `7205769` на `1bbf0c9`, поэтому количество фикстур восходящих примеров W1 увеличилось с 26 до 30 (FixturesLoadTest), а при преобразовании профиля W4 видно еще четыре примера.
 
-Launcher 2.4 (2026-10-20, branch launcher240, LAUNCHER-240-PLAN): upstream tag v2.4.0, commit
-`69c93b66a75c70a9e386adff327b6a51c12addc5`. `scripts/build-launcher-on-forge.sh` now builds twice in
-fresh copies and fresh containers, re-signs both with K1 and requires the two signed APKs to be byte
-for byte identical (upstream's raw release APKs differ only in AGP's own signing block). Result:
-`com.gathin.tvhome` versionCode 5, versionName 2.4, 386,581 bytes, sha256
-`0e46460e9fb69ace2e19c89cd87f01907b8b98f0949e6de410a9dbfe2a407936`, signer unchanged (K1). A TV with
-our 2.0 is updated in place (same signer, `pm install -r`), by a Setup run or by "Update the home
-screen" in Manage (D4). The submodule's examples went from 30 to 93; the 63 without curated metadata
-are listed in `core/spec/upstream-feedback/unconverted.txt` and skipped (D2).
+Средство запуска 2.4 (20 октября 2026 г., ветка launcher240, LAUNCHER-240-PLAN): восходящий тег v2.4.0, фиксация `69c93b66a75c70a9e386adff327b6a51c12addc5`. `scripts/build-launcher-on-forge.sh` теперь дважды собирает новые копии и новые контейнеры, повторно подписывает оба с помощью K1 и требует, чтобы два подписанных APK были побайтно идентичными (необработанные APK исходной версии отличаются только собственным блоком подписи AGP). Результат: `com.gathin.tvhome` код версии 5, имя версии 2.4, 386 581 байт, sha256 `0e46460e9fb69ace2e19c89cd87f01907b8b98f0949e6de410a9dbfe2a407936`, подписывающая сторона не изменена (K1). Телевизор с версией 2.0 обновляется на месте (тот же подписавшийся, `pm install -r`) с помощью запуска установки или с помощью «Обновить главный экран» в разделе «Управление» (D4). Число примеров субмодуля увеличилось с 30 до 93; 63 без курируемых метаданных перечислены в `core/spec/upstream-feedback/unconverted.txt` и пропущены (D2).
 
-## Wiring notes for W8 (AppGraph)
+## Замечания по подключению W8 (AppGraph)
 
 ```kotlin
 val blobs = FileBlobStore(context)
@@ -149,28 +63,14 @@ val artifacts = ResumableArtifactFetcher(http, blobs, blobs, inspector)
 // at start: registry.restore(); on "Add a card": registry.refresh(); install only from registry.installableIndex()
 ```
 
-- Never install from `registry.module(id)`: it also answers from a stale or failed list. Install
-  only from `registry.installableIndex()` and `VerifiedIndex.installable(module)`, and compare the
-  downloaded APK's package and versionCode (`ApkInfo`) with the index entry (SECURITY S1).
-- `sources = null` until a published copy exists; then `IndexSources.under("https://<allowed host>/...")`.
-- The network security config must allow exactly the `DownloadHosts.ALL` hosts with system trust
-  anchors only and cleartext off (SECURITY 4.4).
+- Никогда не устанавливайте с `registry.module(id)`: он также отвечает из устаревшего или неудачного списка. Устанавливайте только из `registry.installableIndex()` и `VerifiedIndex.installable(module)` и сравните загруженный пакет APK и код версии (`ApkInfo`) с записью индекса (SECURITY S1).
+- `sources = null` до тех пор, пока не появится опубликованная копия; затем `IndexSources.under("https://<allowed host>/...")`.
+- Конфигурация сетевой безопасности должна разрешать только хосты `DownloadHosts.ALL` только с якорями доверия к системе и отключенным открытым текстом (БЕЗОПАСНОСТЬ 4.4).
 
-## Tests
+## Тесты
 
-- `:core:trust`: `MinisignTest` (spike vectors made outside Kotlin, edits, swaps, bounds),
-  `IndexVerifierTest` (the fixture matrix: good, bad signature, wrong key, revoked key, rotation,
-  expired, rollback, replay, tampered keys, keys signed by another key, keys older than the floor,
-  root signing the index, malformed, failure order, revocation by signer and by APK, quarantine),
-  `IndexDocumentTest` (hostile documents, host rules), `SeedIndexTest` (the shipped files, signed by
-  the real minisign tool, verify against the compiled root), `LauncherPinTest`.
-- `:core:registry`: `IndexRegistryTest` (state machine with FakeHttp and real signatures),
-  `ArtifactFetcherTest` (FakeHttp: Range, If-Range, 200 instead of 206, hash and size mismatch,
-  416, hosts, offline, resume across calls, signer), `DiskBlobStoreTest`, `UrlConnectionFetcherTest`.
+- `:core:trust`: `MinisignTest` (векторы всплесков, сделанные за пределами Kotlin, правки, замены, границы), `IndexVerifierTest` (матрица фиксации: хорошая, плохая подпись, неправильный ключ, отозванный ключ, ротация, истек срок действия, откат, повтор, подделанные ключи, ключи, подписанные другим ключом, ключи старше пола, корневая подпись индекса, неверный формат, порядок отказа, отзыв подписавшим и пользователем APK, карантин), `IndexDocumentTest` (враждебные документы, правила хоста), `SeedIndexTest` (отправленные файлы, подписанные настоящим инструментом minisign, проверяются на соответствие скомпилированному корневому файлу), `LauncherPinTest`.
+- `:core:registry`: `IndexRegistryTest` (конечный автомат с FakeHttp и реальными подписями), `ArtifactFetcherTest` (FakeHttp: Range, If-Range, 200 вместо 206, несоответствие хеша и размера, 416, хосты, автономный режим, возобновление между вызовами, подписывающая сторона), `DiskBlobStoreTest`, `UrlConnectionFetcherTest`.
 - `:android:platform`: `SignerDigestsTest`.
 
-MITM proof: mitmproxy is not installed on the maintainer's machine or the build host, so `UrlConnectionFetcherTest` shows the
-same property on the JVM: a local HTTPS server whose certificate comes from a freshly made user CA
-serves a client that trusts that CA (control), and the fetcher as shipped (platform trust only)
-fails the handshake with no request reaching the server. The on-device mitmproxy check stays in the
-release checklist (7.3 item 6) for the user's phone.
+Доказательство MITM: mitmproxy не установлен на машине сопровождающего или хосте сборки, поэтому `UrlConnectionFetcherTest` показывает то же самое свойство на JVM: локальный сервер HTTPS, сертификат которого получен от только что созданного пользовательского ЦС, обслуживает клиента, который доверяет этому ЦС (управление), а сборщик в том виде, в каком он был отправлен (только доверие платформы), завершает рукопожатие без запроса, поступающего на сервер. Проверка mitmproxy на устройстве остается в контрольном списке выпуска (7.3, пункт 6) для телефона пользователя.

@@ -1,71 +1,31 @@
-# RF review: two watchdog safety fixes from the first Mi TV runs
+# RF-обзор: два исправления безопасности сторожевого таймера с первых запусков Mi TV
 
-Reviewer: Fable post-merge review gate, 2026-10-20. Scope: main `51b9743`, commits `a12a39f` (the
-run's screenshot cleanup removes the file only) and `e338ad6` (the home watchdog sleeps in the
-background and waits), against PRODUCT-SPEC 3.4, D14 and SECURITY 3.6 (the TV-side dead-man timer),
-RFC-W3-1 (phone deadline before the watchdog's), PmGuard (INTEGRATION-PLAN T4), the W3 and session
-goldens 16 and 17, and the lead's device facts (Mi TV 4A, Android 9, mksh with toybox 0.7.6).
+Рецензент: Обзорные ворота Fable после слияния, 20 октября 2026 г. Область применения: основной `51b9743`, коммиты `a12a39f` (очистка скриншота запуска удаляет только файл) и `e338ad6` (домашний сторожевой таймер спит в фоновом режиме и ждет), против PRODUCT-SPEC 3.4, D14 и SECURITY 3.6 (таймер мертвого человека на стороне телевизора), RFC-W3-1 (крайний срок телефона перед сторожевым таймером), PmGuard (ПЛАН ИНТЕГРАЦИИ T4), W3 и золотые сеансы 16 и 17, а также факты об устройствах ведущего (Mi TV 4A, Android 9, mksh с игрушечной коробкой 0.7.6).
 
-## Verdict: APPROVE WITH FOLLOW-UPS
+## Вердикт: УТВЕРЖДЕНИЕ С ПОСЛЕДУЮЩИМИ ДАННЫМИ
 
-Both fixes are correct, minimal and pinned by tests. Every safety property of the watchdog holds
-with `sleep N & wait`, and the run 2 record shows the second layer (the token file) did its job even
-while the kill failed. Nothing must be fixed before this stays on main; the follow-ups add
-regression coverage and defence in depth.
+Оба исправления правильные, минимальные и подтверждены тестами. Каждое свойство безопасности сторожевого таймера сохраняется с `sleep N & wait`, а запись запуска 2 показывает, что второй уровень (файл токена) выполнил свою работу, даже если уничтожение не удалось. Ничего не нужно исправлять, прежде чем это останется в главном; последующие действия добавляют регрессионный охват и глубокую защиту.
 
-## Findings
+## Выводы
 
-| # | Sev | Where | Finding | Status |
+| # | Сев | Где | Нахождение | Статус |
 | :- | :- | :- | :- | :- |
-| F1 | Low | `ScriptedTv.kt:128-135`, engine tests | The engine's scripted TV treats `mkdir -p` as a no-op, has no notion of the run directory, and `pkill` always ends a matched watchdog, so neither device behaviour can regress a test today. Model the directory: `mkdir -p` creates it, a watchdog line whose log redirect targets a missing directory fails (exit 1, no process), `touch` of the token file fails without the directory, and `rmdir` removes an empty directory. Then one engine test runs the real `AdbProber` scripts (the screenshot and its cleanup) through `ScriptedTv` across `Mkdir(TMP)`, the section's thumbnail and `ArmHomeWatchdog`, and asserts the watchdog is armed. That would have caught run 1. | Follow-up, W3 |
-| F2 | Low | `fixtures/conformance/` | The SIGTERM deferral cannot be modelled usefully in a fake (it is mksh's foreground-wait rule); it belongs on file as a conformance fixture: the Mi TV session's exact lines and exits (arm 0, `pgrep` finds the pid, plain `pkill` 0, `pgrep` finds nothing, `pkill -9` returns 137 and kills its own shell, `SigIgn` shows only SIGHUP), next to the emulator capture, with a runbook line that the lead repeats the four commands on any new TV model. The template test (`templatesArePinned`) is the regression guard for the body text. | Follow-up, W9 |
-| F3 | Low | `ShellRenderer` `ArmHomeWatchdog`, `ConfirmHome` | Defence in depth: the arm op already emits a preparatory `rm -f` of the token file; a `mkdir -p /data/local/tmp/cleanyourtv` as its first line (and before `ConfirmHome`'s `touch`) would make both ops self-sufficient should anything ever remove the directory again. Two constant lines, in the plan hash, goldens 16 and 17 re-recorded. | Follow-up, W3 (RFC: op lines change) |
-| F4 | Low | `docs/runbook-0.1.md` I1 step 10, privacy text | An identity check now leaves an empty `/data/local/tmp/cleanyourtv` behind (the probe's `mkdir -p` stays, the png is removed). Acceptable: it is a 4 KB entry in the shell-writable tmp, holds nothing, and the run needs the directory anyway. The runbook's "no trace" step and any "writes nothing before you confirm" wording must say "an empty folder may remain". Moving the probe png out of the run directory would need a new `RemoteDir` (grammar is fixed prefixes only) and is not worth an RFC. | Follow-up, docs |
-| F5 | Info | `Watchdog.kt`, `pgrep`/`pkill` pattern | After a successful kill a stray `sleep N` lives on until it times out (up to 300 s), orphaned, holding the log file open. It cannot run any of the body, does not match `[c]leanyourtv-rollback-T` (its command line is `sleep N`), so `KillWatchdog`'s verify passes and nothing else sees it. Acceptable. Add one runbook sentence so a lead checking `ps` does not mistake it for a live watchdog. | Info |
-| F6 | Info | `Watchdog.kt`, planner | `watchdog-T.log` is never removed (pre-existing, not from these commits). A `RemoveFile` of the log after `KillWatchdog` would tidy it; tiny file, low value. | Info |
-| F7 | Info | SECURITY 3.6 | The doc still shows the first template (no nohup, no token file, no `& wait`). Update the quoted line to the current `Watchdog.TEMPLATE_NOHUP_SETSID` shape. | Follow-up, docs |
-| F8 | Info | `adb/session/src/test/resources/watchdog/16,17` | The session's goldens are hand copies of W3's and no test asserts they are equal; both were updated here. A one-line test comparing the two resource files would stop them drifting. | Follow-up |
+| F1 | Низкий | `ScriptedTv.kt:128-135`, испытания двигателя | Сценарий TV движка рассматривает `mkdir -p` как неактивный, не имеет понятия о каталоге выполнения, а `pkill` всегда завершает соответствующий сторожевой таймер, поэтому ни одно из действий устройства не может привести к регрессу теста сегодня. Смоделируйте каталог: `mkdir -p` создает его, линия сторожевого таймера, перенаправление журнала которой нацелена на отсутствующий каталог, завершается сбоем (выход 1, нет процесса), `touch` файла токена завершается сбоем без каталога, а `rmdir` удаляет пустой каталог. Затем один из тестов движка запускает настоящие сценарии `AdbProber` (скриншот и его очистка) через `ScriptedTv` через `Mkdir(TMP)`, миниатюру раздела и `ArmHomeWatchdog` и утверждает, что сторожевой таймер включен. Это бы поймало прогон 1. | Продолжение, W3 |
+| F2 | Низкий | `fixtures/conformance/` | Отсрочку SIGTERM невозможно смоделировать в подделке (это правило ожидания переднего плана mksh); он принадлежит файлу как приспособление соответствия: точные строки и выходы сеанса Mi TV (рука 0, `pgrep` находит pid, обычный `pkill` 0, `pgrep` ничего не находит, `pkill -9` возвращает 137 и уничтожает свою собственную оболочку, `SigIgn` показывает только SIGHUP), рядом с захватом эмулятора, со строкой runbook, которую ведущий повторяет четыре команды на любой новой модели телевизора. Тест шаблона (`templatesArePinned`) — это защита от регрессии основного текста. | Продолжение, W9 |
+| F3 | Низкий | `ShellRenderer` `ArmHomeWatchdog`, `ConfirmHome` | Глубокоэшелонированная защита: операция руки уже генерирует подготовительный `rm -f` файла токена; `mkdir -p /data/local/tmp/cleanyourtv` в качестве первой строки (и до `ConfirmHome` в `touch`) сделает обе операции самодостаточными, если что-нибудь когда-нибудь снова удалит каталог. Две постоянные строки, в хеше плана перезаписаны голдены 16 и 17. | Последующие действия, W3 (RFC: изменение строк операции) |
+| F4 | Низкий | `docs/runbook-0.1.md` I1 шаг 10, текст конфиденциальности | Проверка личности теперь оставляет пустое `/data/local/tmp/cleanyourtv` (`mkdir -p` зонда остается, png удаляется). Приемлемо: это запись размером 4 КБ в tmp, доступном для записи в оболочке, ничего не содержит, и для запуска в любом случае нужен каталог. Шаг Runbook «без трассировки» и любая формулировка «ничего не записывает до подтверждения» должны указывать на то, что «может остаться пустая папка». Для перемещения зондового png из каталога выполнения потребуется новый `RemoteDir` (грамматика — это только фиксированные префиксы), и RFC не стоит. | Дальнейшие действия, документы |
+| F5 | Информация | узор `Watchdog.kt`, `pgrep`/`pkill` | После успешного уничтожения заблудившийся `sleep N` продолжает жить до тех пор, пока не истечет время ожидания (до 300 с), становится сиротой, оставляя файл журнала открытым. Он не может запустить какое-либо тело, не соответствует `[c]leanyourtv-rollback-T` (его командная строка — `sleep N`), поэтому проверка `KillWatchdog` проходит успешно, и больше никто его не видит. Приемлемый. Добавьте одно предложение Runbook, чтобы проверяющий `ps` не принял его за живого сторожевого таймера. | Информация |
+| F6 | Информация | `Watchdog.kt`, планировщик | `watchdog-T.log` никогда не удаляется (существовавший ранее, а не из этих коммитов). `RemoveFile` журнала после `KillWatchdog` приведет его в порядок; крошечный файл, низкое значение. | Информация |
+| F7 | Информация | БЕЗОПАСНОСТЬ 3.6 | В документе по-прежнему показан первый шаблон (без nohup, без файла токена, без `& wait`). Обновите строку в кавычках до текущей формы `Watchdog.TEMPLATE_NOHUP_SETSID`. | Дальнейшие действия, документы |
+| F8 | Информация | `adb/session/src/test/resources/watchdog/16,17` | Золотые награды сессии являются ручными копиями W3, и ни один тест не подтверждает их равенство; оба были обновлены здесь. Однострочный тест, сравнивающий два файла ресурсов, остановит их смещение. | Последующие действия |
 
-## What was checked and held
+## Что было проверено и удержано
 
-- **Fires after N seconds when not defused.** `sleep N & wait` returns when the one background child
-  ends, after N seconds; then the token check and the rollback run exactly as before. The body after
-  `wait;` is byte for byte the old body. `templatesArePinned` pins both templates;
-  `WatchdogTest` still asserts the seconds, package, component and token land where they must.
-- **Survives the adb socket closing.** Variant A is unchanged in signal terms: `nohup` sets SIGHUP to
-  ignore, which the `sh` and its `sleep` child inherit, and `setsid` puts both in their own session
-  and process group, out of reach of adbd's cleanup of the exec's group. `wait` reads nothing from
-  stdin; the background `sleep` has stdin on `/dev/null` by the POSIX rule for asynchronous lists in
-  a non-interactive shell. Variant B (subshell, no nohup) never promised SIGHUP survival; before this
-  change a SIGHUP during the foreground sleep killed the sh when the sleep ended without running the
-  body, now it kills it at once, which is the same outcome, so B is no weaker. S12 still picks the
-  variant on the device.
-- **Kill lands at once.** A `sh` blocked in `wait` takes SIGTERM with the default action and exits;
-  the lead verified arm 0, pgrep pid, pkill 0, pgrep empty on the TV. `pkill -9` was rightly left
-  alone (toybox 0.7.6 kills its own shell with it, exit 137).
-- **No widening of PmGuard.** `WATCHDOG_RE` gained the literal ` & wait` inside the quoted body (`&`
-  is not a regex metacharacter); the seconds, the token (three places, back-referenced) and the
-  package (component in the same package, back-referenced) remain the only variable parts, the
-  whole line is anchored, and `refusal` still admits the line only on a full match. The mutation
-  test's "extra ; after sleep" case was updated and the other mutations (an extra `;`, a quote, a
-  changed path, a changed name) still refuse. The `&` sits inside the single quotes, so the sh sees
-  it as part of the body and the outer `&` of the template is still the one that backgrounds.
-- **Safe alphabet.** The line stays printable ASCII (`ShellTokens.LINE_RE`), `matches` compares
-  against the filled template byte for byte and counts exactly two quotes, and `fill` is one pass.
-- **Two layers, as designed.** Run 2's record is the design working: `ConfirmHome` wrote the token
-  file before `KillWatchdog`, so when the kill failed the watchdog still exited 0 at the end of its
-  sleep without touching HOME, and the run finished `COMPLETED_WITH_SKIPS` with the kill step
-  skipped (`CONTINUE`). RFC-W3-1's ordering (the phone's deadline before the watchdog's) is
-  untouched: the section's steps and the 150 s window are the same.
-- **Run 1's cause and fix.** `openSection` forces a thumbnail right before `ArmHomeWatchdog`, and the
-  plan's `Mkdir(TMP)` sits just before the section, so the old cleanup's `rmdir` ran on an empty,
-  freshly made directory every time: the redirect `>$DIR/watchdog-T.log` then failed inside `nohup
-  setsid sh`, no process, `pgrep` empty, section rolled back, and `ConfirmHome`'s `touch` would have
-  failed too. The new cleanup is `rm -f` of the png only; `AdbProberTest` pins the text and asserts
-  no probe script contains `rmdir` or `rm -r`; a grep over main sources finds no other directory
-  removal; no `Op` can remove a directory (`Mkdir` and `RemoveFile` only). The golden script file
-  was updated.
-- **Fake adbd.** `testing/fake-adbd` returns exit 1 for `pgrep` and `pkill` and does not model
-  processes, so the e2e harness never exercises the watchdog beyond its line shape; the engine-level
-  model of F1 is the right place for the directory regression, the conformance fixture of F2 for
-  the signal fact.
+- **Срабатывает через N секунд, если не обезврежен.** `sleep N & wait` возвращается, когда заканчивается один фоновый дочерний элемент, через N секунд; затем проверка токена и откат выполняются точно так же, как и раньше. Тело после `wait;` представляет собой побайтовое старое тело. `templatesArePinned` прикрепите оба шаблона; `WatchdogTest` по-прежнему утверждает, что секунды, пакет, компонент и токен приземляются там, где они должны.
+- **Выдерживает закрытие сокета adb.** Вариант A не изменяется с точки зрения сигнала: `nohup` устанавливает SIGHUP на игнорирование, что наследуют `sh` и его дочерний элемент `sleep`, а `setsid` помещает как в свой собственный сеанс, так и в группу процессов, вне досягаемости очистки adbd группы исполнителя. `wait` ничего не читает со стандартного ввода; фоновый `sleep` имеет стандартный ввод на `/dev/null` согласно правилу POSIX для асинхронных списков в неинтерактивной оболочке. Вариант B (подоболочка, без nohup) никогда не обещал выживания SIGHUP; до этого изменения SIGHUP во время сна на переднем плане убивал sh, когда сон заканчивался без запуска тела, теперь он убивает его сразу, что является тем же результатом, поэтому B не слабее. S12 по-прежнему выбирает вариант на устройстве.
+- **Убить приземляется сразу.** `sh`, заблокированный в `wait`, принимает SIGTERM с действием по умолчанию и выходит; ведущий проверенный рычаг 0, pgrep pid, pkill 0, pgrep пуст на телевизоре. `pkill -9` справедливо оставили в покое (игрушечный ящик 0.7.6 убивает с его помощью собственную оболочку, выход 137).
+- **Расширение PmGuard не требуется.** `WATCHDOG_RE` получил литерал ` & wait` внутри тела в кавычках (`&` не является метасимволом регулярного выражения); секунды, токен (три места, с обратной ссылкой) и пакет (компонент в том же пакете, с обратной ссылкой) остаются единственными переменными частями, вся строка привязана, а `refusal` по-прежнему допускает строку только при полном совпадении. Случай «extra ; after Sleep» теста мутации был обновлен, а другие мутации (дополнительный `;`, кавычка, измененный путь, измененное имя) по-прежнему отказываются. `&` находится внутри одинарных кавычек, поэтому sh рассматривает его как часть тела, а внешний `&` шаблона по-прежнему является фоновым.
+- **Безопасный алфавит.** Строка остается печатаемой в формате ASCII (`ShellTokens.LINE_RE`), `matches` сравнивается с заполненным шаблоном побайтно и подсчитывает ровно две кавычки, а `fill` соответствует одному проходу.
+- **Два слоя, как и было задумано.** Запись запуска 2 — это работа проекта: `ConfirmHome` записал файл токена до `KillWatchdog`, поэтому, когда уничтожение не удалось, сторожевой таймер все равно вышел из 0 в конце своего сна, не касаясь HOME, и выполнение завершилось `COMPLETED_WITH_SKIPS` с пропущенным шагом уничтожения (`CONTINUE`). Порядок RFC-W3-1 (крайний срок телефона до сторожевого таймера) не изменен: шаги раздела и окно в 150 с одинаковы.
+- **Выполнить 1, причина и исправить.** `openSection` вызывает миниатюру прямо перед `ArmHomeWatchdog`, а `Mkdir(TMP)` плана находится непосредственно перед разделом, поэтому старая очистка `rmdir` каждый раз выполнялась в пустом, только что созданном каталоге: перенаправление `>$DIR/watchdog-T.log` затем завершалось сбоем внутри `nohup setsid sh`, нет процесса, `pgrep` пусто, раздел откатился, и `touch` из `ConfirmHome` тоже потерпел бы неудачу. Новая очистка касается только `rm -f` PNG; `AdbProberTest` закрепляет текст и утверждает, что ни один тестовый сценарий не содержит `rmdir` или `rm -r`; grep по основным источникам не находит другого удаления каталога; нет `Op` можно удалить каталог (только `Mkdir` и `RemoveFile`). Файл золотого сценария был обновлен.
+- **Fake adbd.** `testing/fake-adbd` возвращает выход 1 для `pgrep` и `pkill` и не моделирует процессы, поэтому обвязка e2e никогда не использует сторожевой таймер за пределами формы линии; модель уровня механизма F1 является подходящим местом для регрессии каталогов, приспособлением соответствия F2 для факта сигнала.

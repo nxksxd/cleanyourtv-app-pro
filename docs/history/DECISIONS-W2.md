@@ -1,123 +1,41 @@
-# W2 decisions: ADB transport and signer
+# Решения W2: ADB транспорт и подписывающее лицо
 
-Stream W2, 2026-10-19. Built against product spec section 5.3 as fixed by gate R0. RFCs are in
-`RFCS.md`. The real Mi TV check (F1, F2) is a runbook: `docs/W2-device-check.md`.
+Стрим W2, 19 октября 2026 г. Создано в соответствии с разделом 5.3 спецификации продукта, зафиксированным воротами R0. RFC находятся в `RFCS.md`. Настоящая проверка Mi TV (F1, F2) — это Runbook: `docs/W2-device-check.md`.
 
-## Vendored code
+## Код поставщика
 
-- dadb 2.0.0 is vendored, not depended on (D11): `:adb:wire` `Protocol.kt`, `Connection.kt`,
-  `Streams.kt` and `AdbAuth.kt` derive from its `Constants`, `AdbMessage`, `AdbReader`,
-  `AdbWriter`, `AdbConnection`, `AdbStream`, `MessageQueue`, `AdbShell`, `AdbSync` and
-  `AdbKeyPair`. Each file keeps the Apache-2.0 header with mobile.dev's copyright and says what
-  changed; `adb/wire/NOTICE` carries the licence and the file map. Nothing of dadb's raw-RSA signer
-  survives.
+- Dadb 2.0.0 предоставляется поставщиком и не зависит от (D11): `:adb:wire` `Protocol.kt`, `Connection.kt`, `Streams.kt` и `AdbAuth.kt` происходят от его `Constants`, `AdbMessage`, `AdbReader`, `AdbWriter`, `AdbConnection`, `AdbStream`, `MessageQueue`, `AdbShell`, `AdbSync` и `AdbKeyPair`. Каждый файл имеет заголовок Apache-2.0 с авторскими правами mobile.dev и сообщает, что изменилось; `adb/wire/NOTICE` содержит лицензию и карту файлов. Ничего из подписанта необработанного RSA Dadb не сохранилось.
 
-## Wire (`:adb:wire`)
+## Провод (`:adb:wire`)
 
-- D-W2-1 Protocol version 0x01000000 with checksums computed and verified both ways (what dadb
-  speaks; proven on the Mi TV in spike S2). We advertise and accept at most 1 MiB per WRTE.
-- D-W2-2 The reader bounds every length before allocating (SECURITY N7): WRTE 1 MiB; CNXN, AUTH and
-  OPEN 256 KiB; OKAY, CLSE, STLS and SYNC zero. Bad magic, unknown command, bad checksum, truncated
-  header or payload are `Transport.Protocol`. Shell v2 packets are bounded at 1 MiB, an exit packet
-  must be exactly 1 byte, only stdout, stderr and exit ids are accepted from the TV. Sync DATA is
-  bounded at 64 KiB, FAIL messages at 4 KiB, paths at 1 KiB; a pull over its cap stops before the
-  extra bytes are kept.
-- D-W2-3 Flow control: one bounded inbox of 4 WRTE frames per stream; OKAY is sent when the consumer
-  takes a frame, so a well-behaved adbd never has more than one in flight. A peer that overfills
-  the inbox is cut off (`Protocol`, the whole connection). Our writes wait for OKAY per frame and
-  are chunked to the peer's window.
-- D-W2-4 Handshake: CNXN, then AUTH. The first token is signed through `AdbSigner.sign(AuthToken)`;
-  the token is checked to be 20 bytes before an `AuthToken` is built and again inside every signer.
-  A second token means the key is unknown: the public key goes out once, `onAwaitingAllow`
-  fires with the fingerprint, and the wait becomes `firstAuthTimeoutMs` (120 s, then
-  `Auth.PendingTooLong`). A third token is `Auth.Denied`. Every other handshake step has 5 s. STLS
-  is refused in 0.1 (`NotSupportedTlsUpgrader`, D9/Q5). Streams opened by the TV are answered with
-  CLSE. A banner must say `device::`, and a peer window under 4 KiB is refused.
-- D-W2-5 Services are spelled only by the connection (R0: 3): `shell,v2,raw:`, `sync:`,
-  `exec:cmd package install -S <size>` (size 1 to 200 MiB, needs the `cmd` feature), `exec:echo`.
-  A shell on a TV without `shell_v2` is `Transport.NoShellV2`; there is no legacy `shell:` path.
-- D-W2-6 No general signing oracle: signing is JCA `NONEwithRSA` over the 35-byte
-  DigestInfo(SHA-1) || token (spike S2 mode 2), never a raw RSA cipher over caller bytes.
-  `AdbSigner.selfTest()` signs a random token and verifies it in adbd's terms, checks the D20
-  comment, the struct decode and the fingerprint. `SoftwareRsaAdbSigner` is the JVM engine used by
-  tests and the laptop check.
+- D-W2-1 Версия протокола 0x01000000 с контрольными суммами, вычисленными и проверенными в обоих направлениях (что говорит Dadb; проверено на Mi TV в спайке S2). Мы рекламируем и принимаем не более 1 МБ за WRTE.
+- D-W2-2 Считыватель ограничивает каждую длину перед выделением (БЕЗОПАСНОСТЬ N7): WRTE 1 MiB; CNXN, AUTH и OPEN 256 КиБ; ОКЕЙ, CLSE, STLS и SYNC ноль. Плохая магия, неизвестная команда, неверная контрольная сумма, усеченный заголовок или полезная нагрузка — `Transport.Protocol`. Shell Пакеты v2 ограничены размером 1 МБ, размер выходного пакета должен составлять ровно 1 байт, от телевизора принимаются только stdout, stderr и идентификаторы выхода. Sync DATA ограничен 64 КиБ, сообщения FAIL — 4 КиБ, пути — 1 КиБ; перекрытие его ограничения прекращается до того, как будут сохранены дополнительные байты.
+- D-W2-3 Управление потоком: один ограниченный почтовый ящик с 4 кадрами WRTE на поток; OKAY отправляется, когда потребитель снимает кадр, поэтому у корректного adbd никогда не бывает более одного кадра. Одноранговый узел, который переполняет почтовый ящик, отключается (`Protocol`, все соединение). Наши записи ждут OKAY для каждого кадра и группируются в окно однорангового узла.
+- D-W2-4 Рукопожатие: CNXN, затем AUTH. Первый токен подписывается через `AdbSigner.sign(AuthToken)`; длина токена проверяется на 20 байт перед созданием `AuthToken` и снова внутри каждого подписывающего лица. Второй токен означает, что ключ неизвестен: открытый ключ гаснет один раз, `onAwaitingAllow` срабатывает вместе с отпечатком пальца, и ожидание становится `firstAuthTimeoutMs` (120 с, затем `Auth.PendingTooLong`). Третий токен — `Auth.Denied`. Каждый второй шаг установления связи длится 5 с. STLS отклонен в версии 0.1 (`NotSupportedTlsUpgrader`, D9/Q5). На потоки, открытые телевизором, отвечает CLSE. На баннере должно быть указано `device::`, а одноранговое окно размером менее 4 КиБ отклоняется.
+- Службы D-W2-5 записываются только по соединению (R0: 3): `shell,v2,raw:`, `sync:`, `exec:cmd package install -S <size>` (размер от 1 до 200 МБ, требуется функция `cmd`), `exec:echo`. Оболочка на телевизоре без `shell_v2` — это `Transport.NoShellV2`; пути наследия `shell:` нет.
+- D-W2-6 Нет общего оракула подписи: подпись осуществляется JCA `NONEwithRSA` по 35-байтовому DigestInfo(SHA-1) || токен (всплеск S2, режим 2), а не необработанный шифр RSA для байтов вызывающего абонента. `AdbSigner.selfTest()` подписывает случайный токен и проверяет его в терминах adbd, проверяет комментарий D20, декодирование структуры и отпечаток пальца. `SoftwareRsaAdbSigner` — это движок JVM, используемый в тестах и ​​проверке ноутбука.
 
-## Session (`:adb:session`)
+## Сеанс (`:adb:session`)
 
-- D-W2-7 Single flight: one mutex per session; every call (exec, lines, push, pull, install,
-  reboot, awaitBoot) waits for the one before it. `Transport.Closed` is retried once for
-  `IDEMPOTENT_READ` and `IDEMPOTENT_WRITE`, never for `NEVER`; timeouts are never retried.
-- D-W2-8 Two clocks per exec (`exec-total`, `exec-idle`), two caps (stdout and stderr, `truncated`
-  set). `lines()` cuts each line at 8 KiB and fails the flow over `stdoutCap`, since a parser must
-  never see a silently shortened listing; a non-zero exit fails it with `NonZeroExit`.
-- D-W2-9 `pm` is never chained (SECURITY 3.5): `PmGuard` refuses, before anything is sent, a line
-  that holds a `pm`/`cmd package` write verb together with `;`, `&`, `|`, a newline, a backtick or
-  `$(`, as `Policy.GuardFailed(0, reason)`. The renderer never emits such a line; this is the
-  session's backstop, and the fake adbd refuses the same lines (exit 126) and records a violation.
-- D-W2-9a The one exception (INTEGRATION-PLAN T4, D14, SECURITY 3.6): W3's HOME watchdog. `PmGuard`
-  admits a chained pm line only when `PmGuard.WATCHDOG_RE` matches the whole line. The pattern is
-  the two template shapes of W3's `Watchdog` (variant A `nohup setsid sh -c '...'`, variant B
-  `( sh -c '...' & )`) written out in `:adb:session` (no `:core:ops` dependency) with only these
-  variable parts: seconds `[0-9]{2,3}`, the token `[0-9a-f]{16}` (one value, enforced by
-  backreference in all three places), the stock package from `PACKAGE_RE` and the component in
-  that same package (backreference) with a class from `CLASS_RE`. Every other byte is fixed.
-  `PmGuardWatchdogTest` reads copies of W3's goldens 16 and 17 (source and commit named in each
-  file), asserts both are admitted, that one-character mutations (an extra `;`, a quote, a changed
-  path, a token or package that differs in one place, a pipe) and mixed shapes are refused, that a
-  plain `pm disable-user ...; pm enable ...` is refused, and that the session sends the watchdog to
-  the fake while a mutated line never leaves the phone. If W3 changes the template, this pattern
-  and the copied goldens change with it (R1 and R2 both read it).
-- D-W2-10 Identity (D37, R0: 12): every connect, the manager's and every reconnect, reads `getprop`
-  before anything else and computes `TvId` = first 16 hex of sha256(`ro.serialno` +
-  `ro.product.device`) on the values exactly as getprop prints them (no separator, no trimming),
-  byte-compatible with W6's `restore.sh`. `IdentityAndQueueTest.tvIdFormulaIsPinned` pins vectors
-  computed with `printf | shasum -a 256`. A different TV is `Policy.WrongTv` and its socket is
-  closed with nothing else sent.
-- D-W2-11 Holds: the last hold closed starts a 60 s idle close; while held, `exec:echo` every 20 s
-  (5 s to answer) and a background reconnect when the socket dies. Reconnect: 5 attempts, full
-  jitter backoff from 500 ms doubling to 8 s; `Auth`, `Policy` and `NoShellV2` stop the loop at once.
-- D-W2-12 Transfers: push streams the blob through sync with its sha256 checked while streaming and
-  `sha256sum` read back (D39); 600 s total, 15 s idle, 200 MiB cap, mode 0644. Pull: 120 s total,
-  10 s idle, the caller's byte cap. Streamed install: `exec:cmd package install -S`, 60 s plus 50 KB/s
-  of size, 30 s idle, the result parsed as `Installed` or `Failed(code, detail)`. A sync FAIL is
-  `NonZeroExit(1, message)`.
-- D-W2-13 Boot: `reboot()` reads the boot id, sends `reboot`, and treats the socket dying as
-  success. `awaitBoot(timeoutMs)` is relative to the call (R0: 16): waits 10 s, then polls with
-  backoff 2 s to 10 s for a fresh connect with the same identity, `sys.boot_completed=1`,
-  `pm path android` succeeding and a new boot id.
+- D-W2-7 Одиночный полет: один мьютекс на сеанс; каждый вызов (exec, линии, push, pull, install, restart, awaitBoot) ожидает предыдущего вызова. `Transport.Closed` повторяется один раз для `IDEMPOTENT_READ` и `IDEMPOTENT_WRITE`, никогда для `NEVER`; тайм-ауты никогда не повторяются.
+- D-W2-8 Две тактовые частоты на выполнение (`exec-total`, `exec-idle`), два ограничения (stdout и stderr, `truncated` установлено). `lines()` обрезает каждую строку по 8 КиБ и пропускает поток через `stdoutCap`, поскольку парсер никогда не должен видеть молча сокращенный список; ненулевой выход терпит неудачу с `NonZeroExit`.
+- D-W2-9 `pm` никогда не связывается в цепочку (БЕЗОПАСНОСТЬ 3.5): `PmGuard` отказывается, прежде чем что-либо будет отправлено, строку, содержащую глагол записи `pm`/`cmd package` вместе с `;`, `&`, `|`, новой строкой, обратным кавычком или `$(`, как `Policy.GuardFailed(0, reason)`. Средство визуализации никогда не выдает такую ​​строку; это бэкстоп сессии, а фейковый адбд отказывается от тех же строк (выход 126) и фиксирует нарушение.
+- D-W2-9a Единственное исключение (ПЛАН ИНТЕГРАЦИИ T4, D14, БЕЗОПАСНОСТЬ 3.6): ДОМАШНИЙ сторожевой таймер W3. `PmGuard` допускает объединенную строку pm только тогда, когда `PmGuard.WATCHDOG_RE` соответствует всей строке. Шаблон представляет собой две шаблонные формы `Watchdog` W3 (вариант A `nohup setsid sh -c '...'`, вариант B `( sh -c '...' & )`), записанные в `:adb:session` (без зависимости от `:core:ops`) только с этими переменными частями: секунды `[0-9]{2,3}`, токен `[0-9a-f]{16}` (одно значение, принудительно выполняемое обратной ссылкой во всех трех местах), стандартный пакет из `PACKAGE_RE` и компонент в том же пакете (обратная ссылка) с классом из `CLASS_RE`. Каждый второй байт фиксирован. `PmGuardWatchdogTest` считывает копии Goldens 16 и 17 W3 (источник и фиксация указаны в каждом файле), утверждает, что оба допускаются, что односимвольные мутации (дополнительный `;`, цитата, измененный путь, токен или пакет, отличающийся в одном месте, канал) и смешанные формы отвергаются, что простой `pm disable-user ...; pm enable ...` отклоняется и что сеанс отправляет сторожевой таймер к поддельному в то время как мутировавшая линия никогда не покидает телефон. Если W3 меняет шаблон, этот шаблон и скопированные золотые монеты изменяются вместе с ним (R1 и R2 оба его читают).
+- D-W2-10 Идентичность (D37, R0: 12): каждое подключение, менеджера и каждое повторное подключение, считывает `getprop` прежде всего и вычисляет `TvId` = первые 16 шестнадцатеричных чисел sha256(`ro.serialno` + `ro.product.device`) для значений точно так, как getprop их печатает (без разделителя, без обрезки), совместим по байтам с W6 `restore.sh`. `IdentityAndQueueTest.tvIdFormulaIsPinned` векторы контактов, рассчитанные с помощью `printf | shasum -a 256`. Другой телевизор — `Policy.WrongTv`, его разъем закрыт и больше ничего не отправляется.
+- D-W2-11 Удержание: последнее удержание в закрытом положении запускает закрытие на холостом ходу в течение 60 с; при удержании `exec:echo` каждые 20 с (5 с на ответ) и фоновое повторное подключение при отключении сокета. Повторное подключение: 5 попыток, полная задержка джиттера с 500 мс с удвоением до 8 с; `Auth`, `Policy` и `NoShellV2` немедленно останавливают цикл.
+- D-W2-12 Передачи: push-потоки большого двоичного объекта посредством синхронизации с проверкой sha256 во время потоковой передачи и `sha256sum` считыванием обратно (D39); Всего 600 с, 15 с в режиме ожидания, ограничение 200 МБ, режим 0644. Pull: всего 120 с, 10 с в режиме ожидания, ограничение в байтах вызывающего абонента. Потоковая установка: `exec:cmd package install -S`, размер 60 с плюс 50 КБ/с, 30 с в режиме ожидания, результат анализируется как `Installed` или `Failed(code, detail)`. Ошибка синхронизации — `NonZeroExit(1, message)`.
+- D-W2-13 Загрузка: `reboot()` считывает идентификатор загрузки, отправляет `reboot` и рассматривает закрытие сокета как успешное. `awaitBoot(timeoutMs)` относится к вызову (R0: 16): ждет 10 с, затем опрашивает с задержкой от 2 до 10 с для нового соединения с тем же идентификатором, `sys.boot_completed=1`, `pm path android` успешно и с новым идентификатором загрузки.
 
-## Fake adbd (`:testing:fake-adbd`)
+## Поддельный адбд (`:testing:fake-adbd`)
 
-- D-W2-14 In-process adbd over a coroutine socket pair (virtual time for every timeout) plus a
-  loopback TCP front for `PlainSocketFactory`. Real AUTH (it verifies signatures with the
-  advertised key), shell v2, sync, `exec:`; a shell interpreter whose `pm`, `cmd package`,
-  `settings`, `am` and file commands change a `FakeTv`, so lists after a write are real. Personas:
-  the Mi TV from the redacted capture (getprop, package lists, settings and HOME byte for byte),
-  synthetic TCL G05 and Chromecast (marked `synthetic`). Fault knobs: latency, jitter, bandwidth,
-  drop after N bytes, half-open, stalled push, hostile flow control, pm delay and busy, hanging
-  install, single-threaded, Allow behaviour, garbage before and after CNXN, split packets, wrong
-  TV on reconnect, reboot timings, STLS-only, refused opens.
+- D-W2-14 Внутрипроцессный adbd через пару сокетов сопрограммы (виртуальное время для каждого тайм-аута) плюс фронт TCP с обратной связью для `PlainSocketFactory`. Настоящая AUTH (проверяет подписи с объявленным ключом), оболочка v2, синхронизация, `exec:`; интерпретатор оболочки, чьи команды `pm`, `cmd package`, `settings`, `am` и file изменяют `FakeTv`, поэтому списки после записи являются реальными. Персоны: Mi TV из отредактированного захвата (getprop, списки пакетов, настройки и HOME побайтно), синтетические TCL G05 и Chromecast (отмечены `synthetic`). Ручки ошибок: задержка, дрожание, полоса пропускания, падение после N байтов, полуоткрытие, остановка отправки, враждебное управление потоком, задержка после полудня и занятость, зависающая установка, однопоточный, поведение «Разрешить», мусор до и после CNXN, разделение пакетов, неправильный телевизор при повторном подключении, время перезагрузки, только STLS, отказ в открытии.
 
-## Android (`:android:platform`, W2 files only)
+## Android (`:android:platform`, только файлы W2)
 
-- D-W2-15 `KeystoreAdbSigner`: RSA-2048 `PURPOSE_SIGN`, `DIGEST_NONE`, PKCS#1 padding, alias
-  `cleanyourtv.adb.rsa.v1`, StrongBox first, TEE on failure, then a software key sealed by
-  `SecretBox` (AES-256-GCM, alias `cleanyourtv.wrap.v1`, StrongBox when available) in
-  `noBackupFilesDir`. A path is used only after its self-test passes; the reasons a path was
-  skipped are kept as provisioning notes for the About screen. `reset()` deletes both aliases and
-  the sealed file. These classes need the Android Keystore, so they are exercised on ART (W8/W9
-  conformance on the GMD images, and the device runbook), not on the JVM.
-- D-W2-16 `PlainSocketFactory`: literal IPv4/IPv6 only (no name resolution), TCP_NODELAY and
-  SO_KEEPALIVE, I/O on `Dispatchers.IO`; TLS endpoints are refused in 0.1.
+- D-W2-15 `KeystoreAdbSigner`: RSA-2048 `PURPOSE_SIGN`, `DIGEST_NONE`, заполнение PKCS#1, псевдоним `cleanyourtv.adb.rsa.v1`, StrongBox сначала, TEE в случае сбоя, затем программный ключ, запечатанный `SecretBox` (AES-256-GCM, псевдоним `cleanyourtv.wrap.v1`, StrongBox, если доступно) в `noBackupFilesDir`. Путь используется только после прохождения самотестирования; причины пропуска пути сохраняются в виде примечаний к экрану «О программе». `reset()` удаляет оба псевдонима и запечатанный файл. Этим классам требуется хранилище ключей Android, поэтому они выполняются на ART (соответствие W8/W9 для образов GMD и Runbook устройства), а не на JVM.
+- D-W2-16 `PlainSocketFactory`: только буквальный IPv4/IPv6 (без разрешения имен), TCP_NODELAY и SO_KEEPALIVE, ввод-вывод на `Dispatchers.IO`; TLS конечные точки отклонены в версии 0.1.
 
-## Tests and fuzzing
+## Тесты и фаззинг
 
-- D-W2-17 Jazzer is not run: the forge build container has no Jazzer agent or native driver.
-  `HostileFrameFuzzTest` is the equivalent bounded random-frame property test (random and mutated
-  frames into the frame decoder, the shell v2 reader, the sync reader and a live connection; only a
-  value, end of stream or `AdbException` is acceptable). It runs 15 s in `check`;
-  `-Pcleanyourtv.fuzzSeconds=600` gives the 10-minute run, `-Pcleanyourtv.fuzzSeed=N` replays.
-- D-W2-18 Every test class has a JUnit `Timeout` rule (60 s; the fuzz class scales with its
-  budget), so a hang can never hold the shared forge lock. The 5-minute Gradle test timeout comes
-  from build-logic on main; `:adb:wire` only raises it, by twice the fuzz budget, when a fuzz run
-  longer than the default 15 s is asked for.
+- D-W2-17 Jazzer не запущен: в контейнере сборки forge нет ни агента Jazzer, ни собственного драйвера. `HostileFrameFuzzTest` — эквивалентный ограниченный тест свойств случайного кадра (случайные и измененные кадры в декодере кадров, считывателе оболочки v2, считывателе синхронизации и активном соединении; приемлемы только значение, конец потока или `AdbException`). Он длится 15 секунд за `check`; `-Pcleanyourtv.fuzzSeconds=600` дает 10-минутную пробежку, `-Pcleanyourtv.fuzzSeed=N` повторяет.
+- D-W2-18 Каждый тестовый класс имеет правило JUnit `Timeout` (60 с; класс фазза масштабируется в соответствии с его бюджетом), поэтому зависание никогда не сможет удержать общую блокировку forge. 5-минутный тайм-аут теста Gradle берется из логики сборки в основной системе; `:adb:wire` увеличивает его только в два раза по сравнению с бюджетом фазза, когда запрашивается продолжительность фазза, превышающая стандартные 15 с.
