@@ -26,6 +26,9 @@ dependencies {
     implementation(compose.materialIconsExtended)
     implementation("com.ibm.icu:icu4j:79.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
+    testImplementation(project(":testing:fixtures"))
+    testImplementation(project(":testing:fake-adbd"))
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 }
 
 kotlin {

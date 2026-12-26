@@ -92,7 +92,13 @@ import tv.cleanyour.macos.platform.MacPaths
 import tv.cleanyour.macos.platform.MacPhoneNetwork
 import tv.cleanyour.macos.platform.PlainSocketFactory
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import tv.cleanyour.app.CytLog
+import tv.cleanyour.core.flows.OperationNotices
+import tv.cleanyour.core.flows.planOrNull
+import tv.cleanyour.macos.platform.MacSystem
 import tv.cleanyour.app.LogDiagnostics
 import java.util.concurrent.ConcurrentHashMap
 
@@ -199,8 +205,33 @@ class DesktopGraph(val appVersion: String = "0.4.8-macos.1", val store: StorePor
         runCatching { MacPaths.ensurePrivate() }.onFailure { CytLog.w("application support folder not private", it) }
         CytLog.init(File(MacPaths.appSupport, "logs"))
         signer.warmUp()
+        sessionEnd.watch(scope)
         workScope.launch { runCatching { registry.restore() }.onFailure { CytLog.w("module index restore failed", it) } }
         workScope.launch { runCatching { themes.prepare() }.onFailure { CytLog.w("theme wallpapers not stored", it) } }
+        watchRuns()
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private fun watchRuns() {
+        scope.launch {
+            tvs.tvs.flatMapLatest { list ->
+                if (list.isEmpty()) flowOf(emptyList())
+                else combine(list.map { tv -> engine.runState(tv.id) }) { states ->
+                    list.zip(states.toList()).mapNotNull { (tv, s) ->
+                        val plan = s.planOrNull() ?: return@mapNotNull null
+                        if (!OperationNotices.needsForeground(plan)) null
+                        else OperationNotices.of(tv.id, tv.nickname, s, copy)
+                    }
+                }
+            }.collect { notices ->
+                val notice = notices.firstOrNull()
+                MacSystem.keepAwake(notice != null)
+                notice?.let {
+                    val bucket = if (it.look) "look" else (it.percent ?: 0) / 25
+                    MacSystem.notify("Clean Your TV", it.text, dedupeKey = "${it.tvId.value}:$bucket")
+                }
+            }
+        }
     }
 
     fun setup(scope: CoroutineScope, start: SetupStart) = SetupMachine(setupDeps, scope, start)
@@ -215,6 +246,7 @@ class DesktopGraph(val appVersion: String = "0.4.8-macos.1", val store: StorePor
     fun report(scope: CoroutineScope, kind: ReportKind, tvId: TvId?) = ReportMachine(manageDeps, scope, kind, tvId)
 
     fun close() {
+        MacSystem.shutdown()
         scope.cancel()
         workScope.cancel()
     }

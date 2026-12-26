@@ -128,11 +128,24 @@ fun saveBundleDialog(name: String, onFile: (File) -> Unit) {
     if (file != null) onFile(file)
 }
 
+private fun pickPhotoDialog(onPicked: (String) -> Unit) {
+    val dialog = FileDialog(null as Frame?, "Choose a photo", FileDialog.LOAD)
+    dialog.setFilenameFilter { _, name ->
+        val n = name.lowercase()
+        n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".png") || n.endsWith(".webp")
+    }
+    dialog.isVisible = true
+    val file = dialog.file?.let { File(dialog.directory, it) }
+    dialog.dispose()
+    if (file != null) onPicked(file.absolutePath)
+}
+
 @Composable
 fun DesktopRoot(graph: DesktopGraph, start: Dest, onExit: () -> Unit) {
     val stack = remember { mutableStateListOf<Dest>(start) }
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val photoPicker = remember { tv.cleanyour.ui.design.component.PhotoPicker { cb -> pickPhotoDialog(cb) } }
 
     fun go(route: String) {
         IssueRoute.parse(route)?.let { (tvId, report) ->
@@ -168,7 +181,7 @@ fun DesktopRoot(graph: DesktopGraph, start: Dest, onExit: () -> Unit) {
         SetupEffect.RequestCredential -> {}
         is SetupEffect.Share -> share(e.text)
         is SetupEffect.Navigate -> go(e.key)
-        is SetupEffect.Notify -> {}
+        is SetupEffect.Notify -> tv.cleanyour.macos.platform.MacSystem.notify("Clean Your TV", e.text)
         SetupEffect.RequestNotificationPermission -> {}
     }
 
@@ -203,7 +216,7 @@ fun DesktopRoot(graph: DesktopGraph, start: Dest, onExit: () -> Unit) {
                 val extras by m.extras.collectAsStateDesktop()
                 LaunchedEffect(m) { m.effects.collect { onSetupEffect(it) } }
                 if (isConnectState(state)) ConnectFlow(state, extras, m, onReturning = { go("returning") }, onCopyError = { copyText(it, "error") })
-                else SetupFlow(state, extras, m, onCopyCommands = { copyText(it) }, onRoute = { go(it) }, photos = null,
+                else SetupFlow(state, extras, m, onCopyCommands = { copyText(it) }, onRoute = { go(it) }, photos = photoPicker,
                     onOpenUrl = { url -> scope.launch { onManageEffect(ManageEffect.OpenUrl(url)) } })
             }
             is Dest.Manage -> {
@@ -231,7 +244,7 @@ fun DesktopRoot(graph: DesktopGraph, start: Dest, onExit: () -> Unit) {
                 val m = remember(dest) { graph.homeScreen(scope, TvId(dest.tvId), dest.again) }
                 val state by m.state.collectAsStateDesktop()
                 LaunchedEffect(m) { m.effects.collect { onManageEffect(it) } }
-                HomeScreen(state, m::dispatch, onBack = { go("back") }, photos = null, onReport = { lead ->
+                HomeScreen(state, m::dispatch, onBack = { go("back") }, photos = photoPicker, onReport = { lead ->
                     go(IssueRoute.of(TvId(dest.tvId), ReportContext("Home screen", ReportContext.named(lead, state.tvName), "HOME_BLOCKED_${state.notOnTv?.reason ?: "NONE"}")))
                 }, onOpenUrl = { url -> scope.launch { onManageEffect(ManageEffect.OpenUrl(url)) } })
             }
