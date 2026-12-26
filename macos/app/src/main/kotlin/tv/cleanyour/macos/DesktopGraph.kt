@@ -196,6 +196,7 @@ class DesktopGraph(val appVersion: String = "0.4.8-macos.1", val store: StorePor
     )
 
     init {
+        runCatching { MacPaths.ensurePrivate() }.onFailure { CytLog.w("application support folder not private", it) }
         CytLog.init(File(MacPaths.appSupport, "logs"))
         signer.warmUp()
         workScope.launch { runCatching { registry.restore() }.onFailure { CytLog.w("module index restore failed", it) } }

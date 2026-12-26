@@ -5,6 +5,8 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.channels.FileChannel
 import java.nio.file.StandardOpenOption
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -18,6 +20,10 @@ class FileStore(
     private val root: File,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : DocumentStore {
+    private val fileMode = PosixFilePermissions.fromString("rw-------")
+    private val dirMode = PosixFilePermissions.fromString("rwx------")
+    private fun privateFile(f: File) { runCatching { Files.setPosixFilePermissions(f.toPath(), fileMode) } }
+    private fun privateDir(f: File) { runCatching { Files.setPosixFilePermissions(f.toPath(), dirMode) } }
 
     private fun resolve(path: String): File {
         val p = path.trim('/')
@@ -36,12 +42,14 @@ class FileStore(
         val f = resolve(path)
         val dir = f.parentFile ?: throw IOException("no parent")
         if (!dir.isDirectory && !dir.mkdirs()) throw IOException("cannot create folder")
+        privateDir(dir)
         val tmp = File(dir, f.name + TMP)
         FileOutputStream(tmp).use { out ->
             out.write(bytes)
             out.flush()
             out.fd.sync()
         }
+        privateFile(tmp)
         if (!tmp.renameTo(f)) {
             tmp.delete()
             throw IOException("rename failed")

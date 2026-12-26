@@ -38,11 +38,26 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg)
             packageName = "Clean Your TV"
-            packageVersion = "0.4.8"
+            // jpackage rejects app-version values whose first component is zero; 4.8.0 packages the
+            // 0.4.8 release, while the DMG and file names keep the product version 0.4.8.
+            packageVersion = "4.8.0"
             macOS {
+                packageBuildVersion = "1"
+                dmgPackageVersion = "0.4.8"
                 bundleID = "tv.cleanyour.app.macos"
                 dockName = "Clean Your TV"
+                minimumSystemVersion = "14.0"
+                appCategory = "public.app-category.utilities"
             }
         }
     }
 }
+
+// Release artifact name required by the macOS release checklist.
+val stageMacDmg by tasks.registering(Copy::class) {
+    dependsOn("packageDmg")
+    from(layout.buildDirectory.dir("compose/binaries/main/dmg")) { include("*.dmg") }
+    into(rootProject.layout.buildDirectory.dir("macos"))
+    rename { "cleanyourtv-0.4.8-macos.1-arm64.dmg" }
+}
+tasks.matching { it.name == "packageDmg" }.configureEach { finalizedBy(stageMacDmg) }
