@@ -81,6 +81,7 @@ import tv.cleanyour.core.trust.PinnedCurtain
 import tv.cleanyour.core.trust.PinnedLauncher
 import tv.cleanyour.core.trust.DownloadHosts
 import tv.cleanyour.core.trust.TrustRoots
+import tv.cleanyour.ui.design.AppLanguage
 
 // Manual dependency graph (ARCHITECTURE D8): one instance per process, built in CytApplication.
 // Every section 5 seam is the real implementation (T7), built in the integration plan's order with
@@ -201,7 +202,7 @@ class AppGraph(context: Context, val appVersion: String = versionOf(context), va
         launcherPin = launcherPin, themes = themes, restorePoint = restorePoint, restoreNote = restoreNote,
         sessionEnd = sessionEnd, access = access, clock = clock, copy = copy, blobs = blobs, encoder = ConfigEncoder.Codec,
         dock = DockPicker.Ranking, screenLock = screenLock,
-        diagnostics = diagnostics, locale = { app.resources.configuration.locales[0].toLanguageTag() },
+        diagnostics = diagnostics, locale = { AppLanguage.locale(app).toLanguageTag() },
         log = FlowLog { CytLog.i(it) },   // redacted lines for "Share diagnostics": outcomes and counts only
         homePrefs = homePrefs,
         curtainPin = curtainPin,   // RFC-CURTAIN-1

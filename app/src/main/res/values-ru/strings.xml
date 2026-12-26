@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!-- Russian translation. Placeholders, ICU arguments and brands match the English source. -->
+    <string name="app_channel_setup_name">Настройка телевизора</string>
+    <string name="app_channel_setup_description">Показывает прогресс, пока телефон меняет настройки на телевизоре, и сообщает вам, когда нужно посмотреть телевизор.</string>
+    <string name="app_restore_read_failed">Что-то пошло не так при чтении точки восстановления</string>
+</resources>

@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -51,6 +52,7 @@ import tv.cleanyour.core.flows.UpdateCheck
 import tv.cleanyour.core.model.Level
 import tv.cleanyour.core.model.PackageName
 import tv.cleanyour.core.planner.PlanKind
+import tv.cleanyour.ui.design.AppLanguage
 import tv.cleanyour.ui.design.component.ActionColumn
 import tv.cleanyour.ui.design.component.Banner
 import tv.cleanyour.ui.design.component.BannerTone
@@ -480,6 +482,8 @@ fun AppSettingsScreen(state: AppSettingsState, onIntent: (AppSettingsIntent) -> 
     var licences by rememberSaveable { mutableStateOf(false) }
     var connection by rememberSaveable { mutableStateOf(false) }
     var privacy by rememberSaveable { mutableStateOf(false) }
+    var language by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
     ScreenScaffold(Glow.Tv, modifier, topBar = { CytTopBar(onBack = onBack) }) {
         ScreenTitle(stringResource(R.string.appsettings_title), titleTop)
         ListGroup(Modifier.padding(top = 20.dp)) {
@@ -488,6 +492,8 @@ fun AppSettingsScreen(state: AppSettingsState, onIntent: (AppSettingsIntent) -> 
             ListDivider()
             SwitchRow(stringResource(R.string.appsettings_haptics), state.prefs.haptics, { onIntent(AppSettingsIntent.SetHaptics(it)) },
                 subtitle = stringResource(R.string.appsettings_haptics_note))
+            ListDivider()
+            ListRow(stringResource(R.string.appsettings_language), subtitle = languageName(context), onClick = { language = true })
         }
         SectionLabel(stringResource(R.string.appsettings_about))
         ListGroup {
@@ -541,9 +547,35 @@ fun AppSettingsScreen(state: AppSettingsState, onIntent: (AppSettingsIntent) -> 
     if (licences) CytBottomSheet({ licences = false }) { LicencesContent() }
     if (privacy) CytBottomSheet({ privacy = false }) { PrivacyContent(online = state.updateCheck || state.addOns) }
     if (connection) CytBottomSheet({ connection = false }) { DetailsContent(details, onDetails) }
+    if (language) CytBottomSheet({ language = false }) {
+        SheetHeader(stringResource(R.string.appsettings_language))
+        Body(stringResource(R.string.appsettings_language_note), Modifier.padding(top = 8.dp))
+        val options = listOf(ChoiceOption(AppLanguage.SYSTEM, stringResource(R.string.appsettings_language_system), icon = null)) +
+            AppLanguage.choices.map { ChoiceOption(it.first, it.second, icon = null) }
+        ChoiceList(options, AppLanguage.tag(context), { choice ->
+            language = false
+            if (choice.key != AppLanguage.tag(context)) {
+                AppLanguage.set(context, choice.key)
+                context.findActivity()?.recreate()
+            }
+        }, Modifier.padding(top = 16.dp))
+    }
     state.confirm?.let { what ->
         CytBottomSheet({ onIntent(AppSettingsIntent.CancelConfirm) }) { ConfirmContent(what, state.working, onIntent) }
     }
+}
+
+private tailrec fun android.content.Context.findActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+@Composable
+private fun languageName(context: android.content.Context): String {
+    val tag = AppLanguage.tag(context)
+    if (tag.isEmpty()) return stringResource(R.string.appsettings_language_system)
+    return AppLanguage.choices.firstOrNull { it.first == tag }?.second ?: tag
 }
 
 @Composable

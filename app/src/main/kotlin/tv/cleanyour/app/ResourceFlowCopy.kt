@@ -9,20 +9,33 @@ import tv.cleanyour.core.flows.FlowCopy
 import tv.cleanyour.feature.connect.R as ConnectR
 import tv.cleanyour.feature.manage.R as ManageR
 import tv.cleanyour.feature.setup.R as SetupR
+import tv.cleanyour.ui.design.AppLanguage
 
 // FlowCopy over string resources: every sentence a machine produces lives in the strings.xml of
 // the module that shows it, as ICU MessageFormat with named arguments (PRODUCT-SPEC 4). The when
 // below is exhaustive, so a new CopyKey without a string fails the build.
 class ResourceFlowCopy(context: Context) : FlowCopy {
     private val app = context.applicationContext
+    private var localizedTag: String? = null
+    private var localizedContext: Context = app
 
-    override fun text(key: CopyKey, args: Map<String, Any>): String = format(app, idOf(key), args)
+    // The picked language can change while the process lives; follow it on each copy.
+    private fun localized(): Context {
+        val tag = AppLanguage.tag(app)
+        if (tag != localizedTag) {
+            localizedTag = tag
+            localizedContext = AppLanguage.context(app)
+        }
+        return localizedContext
+    }
+
+    override fun text(key: CopyKey, args: Map<String, Any>): String = format(localized(), idOf(key), args)
 
     override fun date(epochMs: Long): String = SimpleDateFormat("d MMM yyyy", locale()).format(Date(epochMs))
 
     override fun dateTime(epochMs: Long): String = SimpleDateFormat("d MMM, HH:mm", locale()).format(Date(epochMs))
 
-    private fun locale() = app.resources.configuration.locales[0]
+    private fun locale() = AppLanguage.locale(app)
 
     companion object {
         fun format(context: Context, id: Int, args: Map<String, Any>): String {

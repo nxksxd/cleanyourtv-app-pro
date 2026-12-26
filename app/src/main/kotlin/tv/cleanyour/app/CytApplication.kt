@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import tv.cleanyour.android.work.OperationService
 import tv.cleanyour.core.flows.OperationNotices
 import tv.cleanyour.core.flows.planOrNull
+import tv.cleanyour.ui.design.AppLanguage
 
 class CytApplication : Application() {
     lateinit var graph: AppGraph
@@ -19,7 +20,7 @@ class CytApplication : Application() {
         super.onCreate()
         CytLog.init(File(noBackupFilesDir, "logs"))
         graph = AppGraph(this)
-        OperationService.Bus.channelName = getString(R.string.app_channel_setup_name)
+        OperationService.Bus.channelName = AppLanguage.context(this).getString(R.string.app_channel_setup_name)
         watchRuns()
         graph.sessionEnd.watch(graph.scope)
     }
