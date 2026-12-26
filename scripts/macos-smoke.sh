@@ -5,6 +5,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 APP="${1:-macos/app/build/compose/binaries/main/app/Clean Your TV.app}"
 GRADLE_FLAGS="${GRADLE_FLAGS:---console=plain}"
+if [[ -z "${JAVA_HOME:-}" && -x "$HOME/opt/jdk21/Contents/Home/bin/java" ]]; then
+  export JAVA_HOME="$HOME/opt/jdk21/Contents/Home"
+  export PATH="$JAVA_HOME/bin:$PATH"
+fi
 
 echo "== unit suites"
 ./gradlew :macos:platform:test :macos:app:test $GRADLE_FLAGS
