@@ -1,0 +1,100 @@
+package tv.cleanyour.feature.launcher
+
+@Suppress("ClassName")
+object R {
+    object string {
+        const val `action_back`: Int = 101078
+        const val `action_cancel`: Int = 101079
+        const val `action_done`: Int = 101080
+        const val `action_undo`: Int = 101081
+        const val `dock_body`: Int = 101082
+        const val `dock_title`: Int = 101083
+        const val `dock_waiting`: Int = 101084
+        const val `gate_failed`: Int = 101085
+        const val `gate_negative`: Int = 101086
+        const val `gate_subtitle`: Int = 101087
+        const val `gate_title`: Int = 101088
+        const val `helper_card_apps_only`: Int = 101089
+        const val `helper_card_escape`: Int = 101090
+        const val `helper_card_no_redirect`: Int = 101091
+        const val `helper_card_off_by_tv`: Int = 101092
+        const val `helper_card_on`: Int = 101093
+        const val `helper_card_redirect_only`: Int = 101094
+        const val `helper_card_switch_off`: Int = 101095
+        const val `helper_card_title`: Int = 101096
+        const val `home_applying`: Int = 101097
+        const val `home_by_design`: Int = 101098
+        const val `home_drift_banner`: Int = 101099
+        const val `home_drift_restore`: Int = 101100
+        const val `home_fire_tv_name`: Int = 101101
+        const val `home_google_tv_settings_key`: Int = 101102
+        const val `home_help_add_tv`: Int = 101103
+        const val `home_installed_body`: Int = 101104
+        const val `home_installed_lead`: Int = 101105
+        const val `home_installed_rows_note`: Int = 101106
+        const val `home_look_ended_banner`: Int = 101107
+        const val `home_look_ended_restore`: Int = 101108
+        const val `home_look_failed`: Int = 101109
+        const val `home_look_failed_open`: Int = 101110
+        const val `home_not_on_tv_boot_loop`: Int = 101111
+        const val `home_not_on_tv_casting`: Int = 101112
+        const val `home_not_on_tv_earlier`: Int = 101113
+        const val `home_not_on_tv_home_changed`: Int = 101114
+        const val `home_not_on_tv_lead`: Int = 101115
+        const val `home_not_on_tv_next_check`: Int = 101116
+        const val `home_not_on_tv_next_home_changed`: Int = 101117
+        const val `home_not_on_tv_next_list`: Int = 101118
+        const val `home_not_on_tv_next_other_home`: Int = 101119
+        const val `home_not_on_tv_next_patchwall_feeds`: Int = 101120
+        const val `home_not_on_tv_next_setup`: Int = 101121
+        const val `home_not_on_tv_next_wifi`: Int = 101122
+        const val `home_not_on_tv_none`: Int = 101123
+        const val `home_not_on_tv_old_android`: Int = 101124
+        const val `home_not_on_tv_other_home`: Int = 101125
+        const val `home_not_on_tv_patchwall_feeds`: Int = 101126
+        const val `home_not_on_tv_refuses`: Int = 101127
+        const val `home_not_on_tv_remote_buttons`: Int = 101128
+        const val `home_not_on_tv_unknown_home`: Int = 101129
+        const val `home_not_on_tv_vendor_home`: Int = 101130
+        const val `home_not_on_tv_wizard_stays_on`: Int = 101131
+        const val `home_not_on_tv_wizard_wifi`: Int = 101132
+        const val `home_not_on_tv_wizard_wifi_unknown`: Int = 101133
+        const val `home_not_on_tv_wizard_wifi_unlisted`: Int = 101134
+        const val `home_report`: Int = 101135
+        const val `home_report_sent`: Int = 101136
+        const val `home_row_dock`: Int = 101137
+        const val `home_row_dock_rows`: Int = 101138
+        const val `home_row_look`: Int = 101139
+        const val `home_row_look_columns`: Int = 101140
+        const val `home_row_look_sending`: Int = 101141
+        const val `home_row_look_summary_none`: Int = 101142
+        const val `home_row_look_summary_photo`: Int = 101143
+        const val `home_row_look_summary_picture`: Int = 101144
+        const val `home_row_stock`: Int = 101145
+        const val `home_row_stock_note`: Int = 101146
+        const val `home_row_update`: Int = 101147
+        const val `home_row_update_note`: Int = 101148
+        const val `home_run_setup_again`: Int = 101149
+        const val `home_snackbar_done`: Int = 101150
+        const val `home_stock_confirm`: Int = 101151
+        const val `home_stock_done`: Int = 101152
+        const val `home_stock_preview_body`: Int = 101153
+        const val `home_stock_preview_title`: Int = 101154
+        const val `home_stock_working`: Int = 101155
+        const val `home_tcl_remote_keys`: Int = 101156
+        const val `home_title`: Int = 101157
+        const val `home_try_switch_again`: Int = 101158
+        const val `home_tv_changes_note`: Int = 101159
+        const val `home_tv_list`: Int = 101160
+        const val `home_tv_now_again`: Int = 101161
+        const val `home_tv_now_cd`: Int = 101162
+        const val `home_tv_now_title`: Int = 101163
+        const val `home_update_confirm`: Int = 101164
+        const val `home_update_done`: Int = 101165
+        const val `home_update_preview_body`: Int = 101166
+        const val `home_update_preview_title`: Int = 101167
+        const val `theme_default`: Int = 101168
+    }
+    object plurals {
+    }
+}

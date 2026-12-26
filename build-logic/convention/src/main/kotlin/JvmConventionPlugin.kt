@@ -41,7 +41,7 @@ class JvmConventionPlugin : Plugin<Project> {
                 exceptionFormat = TestExceptionFormat.FULL
             }
         }
-        if (path !in ModuleRules.testOnlyModules) registerAndroidApiCheck()
+        if (path !in ModuleRules.testOnlyModules && !path.startsWith(":macos:")) registerAndroidApiCheck()
     }
 
     // These classes ship in the APK but Android lint never sees them, so check them against the

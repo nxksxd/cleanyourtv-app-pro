@@ -1,0 +1,156 @@
+package tv.cleanyour.macos.platform
+
+import java.net.Inet4Address
+import java.net.InetSocketAddress
+import java.net.NetworkInterface
+import java.net.Socket
+import javax.jmdns.JmDNS
+import javax.jmdns.ServiceEvent
+import javax.jmdns.ServiceInfo
+import javax.jmdns.ServiceListener
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import tv.cleanyour.core.discovery.Discovery
+import tv.cleanyour.core.discovery.DiscoveryEvent
+import tv.cleanyour.core.discovery.DiscoverySource
+import tv.cleanyour.core.discovery.FoundTv
+import tv.cleanyour.core.discovery.ServiceRef
+
+/** macOS DNS-SD discovery (JmDNS) for the same services as Android's NsdDiscovery. */
+class MacDiscovery : Discovery {
+    private val mutableNetwork = MutableStateFlow(currentNetwork())
+    override fun network(): StateFlow<DiscoveryEvent.NetworkState> = mutableNetwork.asStateFlow()
+
+    override fun discover(): Flow<DiscoveryEvent> = callbackFlow {
+        val jmdns = runCatching { JmDNS.create() }.getOrNull()
+        if (jmdns == null) {
+            trySend(mutableNetwork.value)
+            awaitClose { }
+            return@callbackFlow
+        }
+        val byHost = LinkedHashMap<String, FoundTv>()
+        val sourceByService = HashMap<String, DiscoverySource>()
+        var closed = false
+        trySend(mutableNetwork.value)
+
+        fun publish(tv: FoundTv, isNew: Boolean) {
+            trySend(if (isNew) DiscoveryEvent.Found(tv) else DiscoveryEvent.Updated(tv))
+        }
+
+        fun handle(serviceInfo: ServiceInfo, source: DiscoverySource) {
+            val host = serviceInfo.inet4Addresses.filterIsInstance<Inet4Address>()
+                .mapNotNull { it.hostAddress }
+                .firstOrNull { !OwnAddresses.isOwn(it) } ?: return
+            fun attr(key: String): String? = runCatching { serviceInfo.getPropertyString(key) }.getOrNull()?.takeIf { it.isNotBlank() }
+            val old = byHost[host]
+            val ref = ServiceRef(serviceInfo.name ?: serviceInfo.server ?: host, host, serviceInfo.port)
+            val tv = FoundTv(
+                host = host,
+                friendlyName = attr("fn") ?: old?.friendlyName ?: serviceInfo.name?.takeIf { source == DiscoverySource.ANDROID_TV_REMOTE },
+                model = attr("md") ?: old?.model,
+                sources = (old?.sources.orEmpty() + source),
+                port5555Open = old?.port5555Open,
+                pairingService = if (source == DiscoverySource.ADB_TLS_PAIRING) ref else old?.pairingService,
+                connectService = if (source == DiscoverySource.ADB_TLS_CONNECT) ref else old?.connectService,
+                lastSeenMs = System.currentTimeMillis(),
+            )
+            byHost[host] = tv
+            publish(tv, old == null)
+            if (old?.port5555Open == null) {
+                launch {
+                    val open = probe5555(host)
+                    if (!closed) {
+                        val cur = byHost[host]
+                        if (cur != null) {
+                            val updated = cur.copy(port5555Open = open)
+                            byHost[host] = updated
+                            publish(updated, false)
+                        }
+                    }
+                }
+            }
+        }
+
+        val listeners = ArrayList<Pair<String, ServiceListener>>()
+        for ((type, source) in SERVICES) {
+            sourceByService["$type|$type"] = source
+            val listener = object : ServiceListener {
+                override fun serviceAdded(event: ServiceEvent) {
+                    launch {
+                        runCatching { jmdns.getServiceInfo(type, event.name, true, 3000) }
+                            .getOrNull()?.let { handle(it, source) }
+                    }
+                }
+                override fun serviceRemoved(event: ServiceEvent) {
+                    val gone = byHost.entries.firstOrNull { it.value.sources.isNotEmpty() }?.key
+                    if (gone != null && byHost.getOrNull(gone)?.friendlyName == event.name) {
+                        byHost.remove(gone)
+                        trySend(DiscoveryEvent.Lost(gone))
+                    }
+                }
+                override fun serviceResolved(event: ServiceEvent) {
+                    event.info?.let { handle(it, source) }
+                }
+            }
+            runCatching { jmdns.addServiceListener(type, listener) }
+            listeners += type to listener
+        }
+        awaitClose {
+            closed = true
+            listeners.forEach { (type, l) -> runCatching { jmdns.removeServiceListener(type, l) } }
+            runCatching { jmdns.close() }
+        }
+    }
+
+    override suspend fun probe5555(host: String, timeoutMs: Long): Boolean {
+        if (!IPV4.matches(host)) return false
+        return withContext(Dispatchers.IO) {
+            runCatching { Socket().use { it.connect(InetSocketAddress(host, 5555), timeoutMs.toInt()); true } }.getOrDefault(false)
+        }
+    }
+
+    private fun currentNetwork(): DiscoveryEvent.NetworkState = runCatching {
+        val addrs = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+            .flatMap { it.inetAddresses.toList() }
+            .filterIsInstance<Inet4Address>()
+            .filter { !it.isLoopbackAddress }
+            .mapNotNull { it.hostAddress }
+        val first = addrs.firstOrNull()
+        val subnet = first?.let { a ->
+            val parts = a.split('.')
+            if (parts.size == 4) "${parts[0]}.${parts[1]}.${parts[2]}.0/24" else null
+        }
+        DiscoveryEvent.NetworkState(first != null, subnet)
+    }.getOrDefault(DiscoveryEvent.NetworkState(false, null))
+
+    companion object {
+        private val IPV4 = Regex("^(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})$")
+        val SERVICES = listOf(
+            "_androidtvremote2._tcp.local." to DiscoverySource.ANDROID_TV_REMOTE,
+            "_googlecast._tcp.local." to DiscoverySource.GOOGLE_CAST,
+            "_adb._tcp.local." to DiscoverySource.ADB_MDNS,
+            "_adb-tls-pairing._tcp.local." to DiscoverySource.ADB_TLS_PAIRING,
+            "_adb-tls-connect._tcp.local." to DiscoverySource.ADB_TLS_CONNECT,
+        )
+    }
+}
+
+object OwnAddresses {
+    fun current(): Set<String> = runCatching {
+        NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+            .flatMap { runCatching { it.inetAddresses.toList() }.getOrDefault(emptyList()) }
+            .filterIsInstance<Inet4Address>().mapNotNull { it.hostAddress }.toSet()
+    }.getOrDefault(emptySet())
+
+    fun isOwn(host: String, own: Set<String> = current()): Boolean =
+        host in own || host.startsWith("127.") || host == "0.0.0.0"
+}
+
+private fun Map<String, FoundTv>.getOrNull(key: String): FoundTv? = this[key]

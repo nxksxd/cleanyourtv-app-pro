@@ -41,6 +41,7 @@ object ModuleRules {
         ":core:flows" to 5,
         ":testing:fixtures" to 5,
         ":android:platform" to 6,
+        ":macos:platform" to 6,
         ":android:work" to 6,
         ":e2e" to 6,
         ":ui:design" to 7,
@@ -51,6 +52,7 @@ object ModuleRules {
         ":feature:modules" to 8,
         ":feature:backup" to 8,
         ":app" to 9,
+        ":macos:app" to 9,
         ":benchmark" to 10,
         // RFC-CURTAIN-1: a separate TV app, bundled as a signed asset, never a Gradle dependency (rule 7).
         ":tv:curtain" to 10,
@@ -103,6 +105,8 @@ object ModuleRules {
         ":feature:modules" to androidCommon,
         ":feature:backup" to androidCommon,
         ":app" to androidCommon,
+        ":macos:platform" to coreCommon + "org.bouncycastle:bcprov-jdk18on" + "com.android.tools.build:apksig" + "org.jmdns:jmdns" + "net.java.dev.jna:jna" + "net.dongliu:apk-parser",
+        ":macos:app" to androidCommon + setOf("org.jetbrains.compose.*:*", "org.jetbrains.skiko:*", "org.jetbrains.kotlinx:kotlinx-coroutines-swing", "com.ibm.icu:icu4j", "net.java.dev.jna:*", "org.jmdns:jmdns", "com.android.tools.build:apksig"),
         ":benchmark" to androidCommon,
         ":tv:curtain" to emptySet(),
     )

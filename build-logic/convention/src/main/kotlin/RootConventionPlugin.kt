@@ -40,7 +40,7 @@ class RootConventionPlugin : Plugin<Project> {
         "cleanyourtv.jvm", "cleanyourtv.serialization", "cleanyourtv.android.lib", "cleanyourtv.android.compose",
         "cleanyourtv.android.feature", "cleanyourtv.android.app", "cleanyourtv.tv.app",
         "com.android.library", "com.android.application", "com.android.test",
-        "org.jetbrains.kotlin.jvm", "org.jetbrains.kotlin.android",
+        "org.jetbrains.kotlin.jvm", "org.jetbrains.kotlin.android", "org.jetbrains.compose",
     )
 
     private fun collect(root: Project): ModuleGraph {

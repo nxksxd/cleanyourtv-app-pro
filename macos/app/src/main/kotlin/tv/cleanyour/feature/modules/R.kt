@@ -1,0 +1,105 @@
+package tv.cleanyour.feature.modules
+
+@Suppress("ClassName")
+object R {
+    object string {
+        const val `action_back`: Int = 101169
+        const val `action_cancel`: Int = 101170
+        const val `action_done`: Int = 101171
+        const val `action_ok`: Int = 101172
+        const val `action_undo`: Int = 101173
+        const val `addmodule_empty`: Int = 101174
+        const val `addmodule_footer`: Int = 101175
+        const val `addmodule_footer_link`: Int = 101176
+        const val `addmodule_loading`: Int = 101177
+        const val `addmodule_open_source`: Int = 101178
+        const val `addmodule_refresh`: Int = 101179
+        const val `addmodule_search_cd`: Int = 101180
+        const val `addmodule_search_hint`: Int = 101181
+        const val `addmodule_size`: Int = 101182
+        const val `addmodule_tier_community`: Int = 101183
+        const val `addmodule_tier_paused`: Int = 101184
+        const val `addmodule_tier_verified`: Int = 101185
+        const val `addmodule_tiers_community`: Int = 101186
+        const val `addmodule_tiers_paused`: Int = 101187
+        const val `addmodule_tiers_title`: Int = 101188
+        const val `addmodule_tiers_verified`: Int = 101189
+        const val `addmodule_title`: Int = 101190
+        const val `cardprompt_art_cd`: Int = 101191
+        const val `cardprompt_art_keep`: Int = 101192
+        const val `cardprompt_body`: Int = 101193
+        const val `cardprompt_hidden`: Int = 101194
+        const val `cardprompt_instruction`: Int = 101195
+        const val `cardprompt_later`: Int = 101196
+        const val `cardprompt_shown`: Int = 101197
+        const val `cardprompt_signer_changed`: Int = 101198
+        const val `cardprompt_title`: Int = 101199
+        const val `cardprompt_waiting`: Int = 101200
+        const val `fetch_failure_hash_mismatch`: Int = 101201
+        const val `fetch_failure_host_not_allowed`: Int = 101202
+        const val `fetch_failure_http_error`: Int = 101203
+        const val `fetch_failure_offline`: Int = 101204
+        const val `fetch_failure_signer_mismatch`: Int = 101205
+        const val `fetch_failure_size_mismatch`: Int = 101206
+        const val `fetch_failure_too_large`: Int = 101207
+        const val `fetch_failure_try_again`: Int = 101208
+        const val `gate_failed`: Int = 101209
+        const val `gate_negative`: Int = 101210
+        const val `gate_subtitle`: Int = 101211
+        const val `gate_title`: Int = 101212
+        const val `index_failure_bad_keys_file`: Int = 101213
+        const val `index_failure_bad_signature`: Int = 101214
+        const val `index_failure_expired`: Int = 101215
+        const val `index_failure_malformed`: Int = 101216
+        const val `index_failure_revoked_key`: Int = 101217
+        const val `index_failure_rollback`: Int = 101218
+        const val `index_failure_unknown_key`: Int = 101219
+        const val `index_stale_warning`: Int = 101220
+        const val `module_add`: Int = 101221
+        const val `module_add_turns_cards_on`: Int = 101222
+        const val `module_checks`: Int = 101223
+        const val `module_hero_badge`: Int = 101224
+        const val `module_install_adding`: Int = 101225
+        const val `module_install_asking`: Int = 101226
+        const val `module_install_checking`: Int = 101227
+        const val `module_install_downloading`: Int = 101228
+        const val `module_install_failed`: Int = 101229
+        const val `module_install_installing`: Int = 101230
+        const val `module_key_line`: Int = 101231
+        const val `module_maker`: Int = 101232
+        const val `module_no_background`: Int = 101233
+        const val `module_not_reviewed`: Int = 101234
+        const val `module_outside_store`: Int = 101235
+        const val `module_paused_reason`: Int = 101236
+        const val `module_perm_can_cd`: Int = 101237
+        const val `module_perm_cannot_cd`: Int = 101238
+        const val `module_report`: Int = 101239
+        const val `module_runs_background`: Int = 101240
+        const val `module_source`: Int = 101241
+        const val `module_version_line`: Int = 101242
+        const val `module_what_title`: Int = 101243
+        const val `module_who_title`: Int = 101244
+        const val `modules_add`: Int = 101245
+        const val `modules_cards_off_note`: Int = 101246
+        const val `modules_empty`: Int = 101247
+        const val `modules_normal_app_note`: Int = 101248
+        const val `modules_over_limit_note`: Int = 101249
+        const val `modules_remove`: Int = 101250
+        const val `modules_remove_body`: Int = 101251
+        const val `modules_remove_confirm`: Int = 101252
+        const val `modules_remove_title`: Int = 101253
+        const val `modules_removed`: Int = 101254
+        const val `modules_show_card`: Int = 101255
+        const val `modules_state_cd`: Int = 101256
+        const val `modules_state_hidden`: Int = 101257
+        const val `modules_state_over_limit`: Int = 101258
+        const val `modules_state_shown`: Int = 101259
+        const val `modules_title`: Int = 101260
+        const val `modules_update`: Int = 101261
+        const val `modules_update_available`: Int = 101262
+        const val `modules_update_consent`: Int = 101263
+        const val `modules_update_skip`: Int = 101264
+    }
+    object plurals {
+    }
+}

@@ -45,6 +45,8 @@ include(":e2e")
 
 // Android edge modules
 include(":android:platform")
+include(":macos:platform")
+include(":macos:app")
 include(":android:work")
 include(":ui:design")
 include(":feature:connect")

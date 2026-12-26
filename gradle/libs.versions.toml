@@ -9,6 +9,10 @@ kotlin = "2.4.21"
 coroutines = "1.11.0"
 serialization = "1.11.0"
 compose-bom = "2026.09.00"
+compose-multiplatform = "1.13.0"
+icu4j = "79.1"
+jmdns = "3.6.5"
+jna = "5.17.0"
 activity-compose = "1.13.0"
 lifecycle = "2.11.0"
 navigation3 = "1.2.0"
@@ -81,6 +85,7 @@ android-library = { id = "com.android.library", version.ref = "agp" }
 android-test = { id = "com.android.test", version.ref = "agp" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "compose-multiplatform" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 baselineprofile = { id = "androidx.baselineprofile", version.ref = "baselineprofile" }
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
