@@ -135,6 +135,7 @@ class AppGraph(context: Context, val appVersion: String = versionOf(context), va
     // so the planner keeps its 90 s default.
     val planner = DefaultPlanner(clock, idGen, renderer, configTransport, appVersion, profiles = profiles,
         curtainSigner = tv.cleanyour.core.model.Sha256(tv.cleanyour.core.trust.PinnedCurtain.SIGNER_SHA256),   // RFC-CURTAIN-1
+        legacyCurtainSigner = tv.cleanyour.core.model.Sha256(tv.cleanyour.core.trust.PinnedLauncher.SIGNER_SHA256),
         keepUpdatesOn = !store.updatesMayGoOff)                                                               // STORES-PLAN 1
     val snapshots = DocumentSnapshotStore(documents)       // W6
     val journal = FileJournal(dataDir)                     // tvs/<tvId>/journal/<planId>.jsonl

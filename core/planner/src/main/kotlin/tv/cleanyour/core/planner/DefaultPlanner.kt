@@ -87,6 +87,9 @@ class DefaultPlanner(
     private val curtainActivity: Component = Component(PackageName(CURTAIN_PACKAGE), ".CurtainActivity"),
     private val curtainReceiver: Component = Component(PackageName(CURTAIN_PACKAGE), ".CueReceiver"),
     private val curtainSigner: Sha256? = null,
+    // The previous curtain key (launcher K1) is still trusted only to recognise and replace the
+    // old-format curtain already installed on a TV; it is never used for a new install.
+    private val legacyCurtainSigner: Sha256? = null,
     private val keepUpdatesOn: Boolean = false,
     private val homeHelper: Boolean = HomeHelper.BUILD_ON,
 ) : Planner {
@@ -366,8 +369,11 @@ class DefaultPlanner(
 
         // A curtain left on the TV by an interrupted run: removed first by Leftovers (and by Setup's
         // own last step). The TV app finishes itself; this takes the package away.
+        fun curtainIsOursOrLegacy(): Boolean =
+            curtainIsOurs(curtainSigner) || (legacyCurtainSigner != null && curtainIsOurs(legacyCurtainSigner))
+
         fun curtainLeftover() {
-            if (!curtainIsOurs(curtainSigner)) return
+            if (!curtainIsOursOrLegacy()) return
             step(Op.Uninstall(curtainPkg), Prior(present = true), GROUP_CURTAIN, "Removing the progress screen from the TV", FailurePolicy.CONTINUE)
         }
 
@@ -394,7 +400,7 @@ class DefaultPlanner(
             if (artifact.pkg != curtainPkg) return   // not the curtain: no curtain steps, the setup is unchanged
             if (steps.isEmpty()) return               // nothing to do on the TV, nothing to show
             val current = state(curtainPkg)
-            if (current != null && !curtainIsOurs(artifact.signer)) return   // not ours (another signer, or no install of ours): never touched
+            if (current != null && !curtainIsOursOrLegacy()) return   // not ours (another signer, or no install of ours): never touched
             val body = steps.toList()
             val bodySections = sections.toList()
             steps.clear(); sections.clear()
@@ -417,10 +423,16 @@ class DefaultPlanner(
                 step(Op.Settle(CURTAIN_SETTLE_SECONDS), null, GROUP_CURTAIN, NARRATION_CURTAIN_SETTLE, FailurePolicy.CONTINUE)
             }
 
-            val pinned = current != null && current.versionCode == artifact.versionCode
+            val signerChanged = current != null && current.signer != null && current.signer != artifact.signer
+            if (signerChanged) {
+                // Android will not replace an installed APK signed with another key: remove the old
+                // (legacy-key) curtain first, then install this one fresh.
+                step(Op.Uninstall(curtainPkg), Prior(present = true), GROUP_CURTAIN, "", FailurePolicy.CONTINUE)
+            }
+            val pinned = current != null && !signerChanged && current.versionCode == artifact.versionCode
             if (!pinned) {
                 installApk(artifact.blob, artifact.sha256, artifact.pkg, artifact.versionCode, artifact.signer,
-                    present = current != null, group = GROUP_CURTAIN, narration = NARRATION_CURTAIN, quiet = true)
+                    present = current != null && !signerChanged, group = GROUP_CURTAIN, narration = NARRATION_CURTAIN, quiet = true)
             }
             step(Op.StartActivity(curtainActivity, wait = false), null, GROUP_CURTAIN, "", FailurePolicy.CONTINUE)
             cue(CurtainStage.SCAN, 0, offTotal)
