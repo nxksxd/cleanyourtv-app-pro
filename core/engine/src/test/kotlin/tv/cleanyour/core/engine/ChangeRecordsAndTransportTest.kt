@@ -94,6 +94,7 @@ class SingleCallSiteLintTest {
         // pass the received `line` and `spec` straight through, so they cannot originate a command.
         val forwarders = setOf(
             "app/src/main/kotlin/tv/cleanyour/app/LiveSessionEngine.kt",   // T7: CurrentSession follows the live session
+            "macos/app/src/main/kotlin/tv/cleanyour/app/LiveSessionEngine.kt", // the same pass-through copied into the desktop graph
             "e2e/src/main/kotlin/tv/cleanyour/e2e/Harness.kt",             // W9: the e2e recording session (test harness)
         )
         val offenders = mutableListOf<String>()
