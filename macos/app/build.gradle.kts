@@ -47,6 +47,7 @@ compose.desktop {
             macOS {
                 packageBuildVersion = "1"
                 dmgPackageVersion = "0.4.8"
+                iconFile.set(layout.projectDirectory.file("icons/cleanyourtv.icns"))
                 bundleID = "tv.cleanyour.app.macos"
                 dockName = "Clean Your TV"
                 minimumSystemVersion = "14.0"

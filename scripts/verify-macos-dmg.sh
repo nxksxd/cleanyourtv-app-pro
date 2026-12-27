@@ -56,6 +56,14 @@ SIG="$(codesign -dv --verbose=4 "$APP" 2>&1 | grep -E '^Signature=' || true)"
 echo "$SIG"
 echo "$SIG" | grep -qi 'Signature=adhoc' || { echo "FAIL: expected ad-hoc signature" >&2; exit 1; }
 
+echo "== icon"
+ICON_FILE="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$PLIST" 2>/dev/null || true)"
+echo "CFBundleIconFile: ${ICON_FILE:-<unset>}"
+ICNS_IN_APP="$(find "$APP/Contents/Resources" -maxdepth 1 -name '*.icns' -print -quit || true)"
+[[ -n "$ICNS_IN_APP" ]] || { echo "FAIL: no .icns icon in Contents/Resources" >&2; exit 1; }
+echo "Icon: $ICNS_IN_APP ($(stat -f%z "$ICNS_IN_APP") bytes)"
+file "$ICNS_IN_APP" | grep -qi 'Mac OS X icon' || { echo "FAIL: not an ICNS container" >&2; exit 1; }
+
 echo "== embedded runtime"
 RUNTIME_HOME="$APP/Contents/runtime/Contents/Home"
 [[ -d "$RUNTIME_HOME" ]] || { echo "FAIL: embedded runtime folder missing" >&2; exit 1; }
