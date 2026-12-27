@@ -76,6 +76,6 @@ val stageMacDmg by tasks.registering(Copy::class) {
     dependsOn("packageDmg")
     from(layout.buildDirectory.dir("compose/binaries/main/dmg")) { include("*.dmg") }
     into(rootProject.layout.buildDirectory.dir("macos"))
-    rename { "cleanyourtv-0.4.8-macos.2-arm64.dmg" }
+    rename { "cleanyourtv-0.4.8-macos.3-arm64.dmg" }
 }
 tasks.matching { it.name == "packageDmg" }.configureEach { finalizedBy(stageMacDmg) }

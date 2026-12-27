@@ -1,6 +1,7 @@
 package tv.cleanyour.macos.platform
 
 import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.Socket
@@ -37,7 +38,10 @@ class MacDiscovery : Discovery {
         // Local Network privacy on modern macOS can block multicast for an ad-hoc app even when the
         // TV is on the same Wi-Fi. Keep jmDNS for names, but always run a plain TCP probe of port
         // 5555 over the local /24 so a TV with debugging on is still found.
-        val jmdns = runCatching { JmDNS.create() }.getOrNull()
+        // JmDNS.create() without an address picks an arbitrary interface on a Mac (anpi/bridge
+        // often come first), so mDNS never sees the TV. Bind the local LAN address explicitly.
+        val lan = localAddresses().firstOrNull()
+        val jmdns = runCatching { if (lan != null) JmDNS.create(lan, "CleanYourTV") else JmDNS.create() }.getOrNull()
         val byHost = LinkedHashMap<String, FoundTv>()
         var closed = false
         trySend(mutableNetwork.value)
@@ -161,7 +165,7 @@ class MacDiscovery : Discovery {
 
     // Private IPv4 /24 prefixes of real LAN interfaces (Wi-Fi/Ethernet); skip utun/awdl/llw so
     // a VPN or AirDrop link does not turn into a 254-address scan.
-    private fun localNetworkPrefixes(): List<String> = runCatching {
+    private fun localAddresses(): List<InetAddress> = runCatching {
         NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
             .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
             .filterNot { n ->
@@ -171,13 +175,10 @@ class MacDiscovery : Discovery {
             .flatMap { runCatching { it.inetAddresses.toList() }.getOrDefault(emptyList()) }
             .filterIsInstance<Inet4Address>()
             .filter { it.isSiteLocalAddress }
-            .mapNotNull { it.hostAddress }
-            .mapNotNull { a ->
-                val p = a.split('.')
-                if (p.size == 4) "${p[0]}.${p[1]}.${p[2]}" else null
-            }
-            .distinct()
     }.getOrDefault(emptyList())
+
+    private fun localNetworkPrefixes(): List<String> =
+        localAddresses().mapNotNull { a -> a.hostAddress?.split('.')?.takeIf { it.size == 4 }?.let { "${it[0]}.${it[1]}.${it[2]}" } }.distinct()
 
     companion object {
         private val IPV4 = Regex("^(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})$")
