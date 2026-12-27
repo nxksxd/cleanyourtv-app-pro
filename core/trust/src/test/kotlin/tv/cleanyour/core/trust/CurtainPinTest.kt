@@ -12,7 +12,8 @@ import java.io.File
 import java.io.InputStream
 import java.security.MessageDigest
 
-// RFC-CURTAIN-1: the bundled TV curtain, pinned like the launcher and signed with the same key.
+// RFC-CURTAIN-1: the bundled TV curtain, pinned like the launcher; its release key was rotated
+// on 2026-12-27 to ship the Russian UI, so it is verified against its own pinned signer.
 class CurtainPinTest {
     private val apk = File(Repo.bundled, PinnedCurtain.ASSET_NAME)
 
@@ -26,13 +27,14 @@ class CurtainPinTest {
         tmp.writeBytes(bytes)
         val problems = PinCheck.problems(PinCheck.curtain, tmp)
         assertTrue(problems.toString(), problems.any { it.startsWith("sha256") })
-        // The launcher's bytes are not the curtain, even with the same signer.
+        // The launcher's bytes are not the curtain, and they carry the launcher's signer.
         val launcher = PinCheck.problems(PinCheck.curtain, File(Repo.bundled, PinnedLauncher.ASSET_NAME))
-        assertTrue(launcher.toString(), launcher.any { it.startsWith("sha256") } && launcher.none { it.startsWith("signer") })
+        assertTrue(launcher.toString(), launcher.any { it.startsWith("sha256") } && launcher.any { it.startsWith("signer") })
     }
 
-    @Test fun oneSignerForBothTvApps() {
-        assertEquals(PinnedLauncher.SIGNER_SHA256, PinnedCurtain.SIGNER_SHA256)
+    @Test fun curtainHasItsOwnPinnedSigner() {
+        assertEquals("4b691f59b6b56086422d245b74bad9568cedcb3797543c54fc9f3be8eb22f877", PinnedCurtain.SIGNER_SHA256)
+        assertTrue(PinnedCurtain.SIGNER_SHA256 != PinnedLauncher.SIGNER_SHA256)
         assertEquals("tv.cleanyour.curtain", PinnedCurtain.PACKAGE)
         assertTrue(PinnedCurtain.SIZE < 200L * 1024)
     }
@@ -42,7 +44,7 @@ class CurtainPinTest {
         assertEquals(PackageName("tv.cleanyour.curtain"), artifact.pkg)
         assertEquals(PinnedCurtain.VERSION_CODE, artifact.versionCode)
         assertEquals(Sha256(PinnedCurtain.SHA256), artifact.sha256)
-        assertEquals(Sha256(PinnedLauncher.SIGNER_SHA256), artifact.signer)
+        assertEquals(Sha256(PinnedCurtain.SIGNER_SHA256), artifact.signer)
         assertEquals(artifact.sha256, artifact.blob.sha256)
     }
 

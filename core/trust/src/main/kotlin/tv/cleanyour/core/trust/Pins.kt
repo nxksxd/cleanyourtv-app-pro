@@ -39,9 +39,10 @@ object PinnedLauncher {
 }
 
 // The TV curtain bundled in the phone app (RFC-CURTAIN-1): module :tv:curtain of this repo, built
-// twice and compared, then signed with the launcher release key by scripts/build-curtain-on-forge.sh.
-// One signer to pin: SIGNER_SHA256 is the launcher's. The verifyCurtainPin task (part of :core:trust
-// check and of :android:platform preBuild) fails the build when the asset differs.
+// twice and compared, then signed by scripts/build-curtain-on-forge.sh. The curtain has its own
+// release key (rotated 2026-12-27 to ship the Russian UI); the launcher keeps its original pin.
+// The verifyCurtainPin task (part of :core:trust check and of :android:platform preBuild) fails
+// the build when the asset differs.
 object PinnedCurtain {
     const val ASSET_NAME = "cleanyourtv-curtain.apk"
     const val PACKAGE = "tv.cleanyour.curtain"
@@ -49,9 +50,9 @@ object PinnedCurtain {
     const val RECEIVER = ".CueReceiver"
     const val VERSION_CODE = 1L
     const val VERSION_NAME = "0.1"
-    const val SIZE = 65_955L
-    const val SHA256 = "eb21e112c97121a3ed7f4db1c7fbf2169bc172a14bb3f8ca781079de4651662e"
-    const val SIGNER_SHA256 = PinnedLauncher.SIGNER_SHA256
+    const val SIZE = 70_051L
+    const val SHA256 = "4058d71cc849d5aebcd23c4503819d9f9f3ba3263996f0150c90504573d1bec0"
+    const val SIGNER_SHA256 = "4b691f59b6b56086422d245b74bad9568cedcb3797543c54fc9f3be8eb22f877"
 }
 
 // LauncherPin over the BlobStore's bundled asset. bundled() refuses an asset whose bytes are not the

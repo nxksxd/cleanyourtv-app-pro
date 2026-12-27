@@ -11,7 +11,7 @@
 # scripts/build-on-forge.sh, one at a time. Signing follows scripts/build-launcher-on-forge.sh: a third
 # throwaway container, the keystore and its password over the ssh stdin into the container's /dev/shm,
 # never on forge's disk; v2 and v3 only. Key custody: $CYT_SECRETS/cleanyourtv-launcher/ on the
-# maintainer's machine only (scripts/lib/forge.sh). The signer digest must equal PinnedLauncher.SIGNER_SHA256 (same key, one pin).
+# maintainer's machine only (scripts/lib/forge.sh). The signer digest must equal PinnedCurtain.SIGNER_SHA256.
 # The signature block of the signed APK is extracted into android/platform/signatures/ for the F-Droid
 # rebuild (scripts/fdroid-build-tv-apks.sh); commit it with the APK.
 # After a rebuild, update PinnedCurtain in core/trust with the printed size and sha256; the
@@ -20,7 +20,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 . scripts/lib/forge.sh
-SECRETS="${SECRETS:-$CYT_SECRETS/cleanyourtv-launcher}"
+SECRETS="${SECRETS:-$CYT_SECRETS/cleanyourtv-curtain}"
 IMAGE="eclipse-temurin:21-jdk"
 SIGN_IMAGE="eclipse-temurin:17-jdk"
 VOLUME="mitv-android-cache"
@@ -30,11 +30,11 @@ OUT="android/platform/src/main/assets/bundled/cleanyourtv-curtain.apk"
 UNSIGNED="tv/curtain/build/outputs/apk/release/curtain-release-unsigned.apk"
 CMDLINE_TOOLS="https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
 
-[ -r "$SECRETS/launcher-release.p12" ] && [ -r "$SECRETS/keystore-password.txt" ] || { echo "launcher key not found in $SECRETS" >&2; exit 1; }
+[ -r "$SECRETS/curtain-release.p12" ] && [ -r "$SECRETS/keystore-password.txt" ] || { echo "curtain key not found in $SECRETS" >&2; exit 1; }
 [ -f third_party/cleanyourtv/README.md ] || { echo "upstream submodule is empty; run: git submodule update --init third_party/cleanyourtv" >&2; exit 1; }
 EPOCH=$(git log -1 --format=%ct)
 EXPECTED_SIGNER=$(sed -n '/^object PinnedLauncher/,/^}/s/.*const val SIGNER_SHA256 = "\([0-9a-f]\{64\}\)".*/\1/p' core/trust/src/main/kotlin/tv/cleanyour/core/trust/Pins.kt | head -1)
-[ -n "$EXPECTED_SIGNER" ] || { echo "PinnedLauncher.SIGNER_SHA256 not found" >&2; exit 1; }
+[ -n "$EXPECTED_SIGNER" ] || { echo "PinnedCurtain.SIGNER_SHA256 not found" >&2; exit 1; }
 
 forge_init
 BASE="$FORGE_ROOT/$RUN_ID"
@@ -86,7 +86,7 @@ echo "==> compare the two unsigned APKs"
 }
 
 echo "==> sign with the launcher release key (in memory) and verify"
-{ cat "$SECRETS/keystore-password.txt"; printf '\n'; base64 < "$SECRETS/launcher-release.p12"; } | \
+{ cat "$SECRETS/keystore-password.txt"; printf '\n'; base64 < "$SECRETS/curtain-release.p12"; } | \
 "${SSH[@]}" "flock -w 3600 '$LOCK' docker run -i --rm --name '$RUN_ID-sign' --memory 1g --cpus 2 \
   -e OWNER=\$(id -u):\$(id -g) \
   -v $VOLUME:/cache -v '$BASE':/src -w /src $SIGN_IMAGE bash -euc '
@@ -107,8 +107,8 @@ echo "==> sign with the launcher release key (in memory) and verify"
   '"
 
 SIGNER=$("${SSH[@]}" "sed -n 's/^Signer #1 certificate SHA-256 digest: //p' '$BASE/verify.txt'" </dev/null)
-[ "$SIGNER" = "$EXPECTED_SIGNER" ] || { echo "signer digest $SIGNER differs from PinnedLauncher.SIGNER_SHA256 $EXPECTED_SIGNER" >&2; exit 1; }
-echo "==> signer digest equals PinnedLauncher.SIGNER_SHA256"
+[ "$SIGNER" = "$EXPECTED_SIGNER" ] || { echo "signer digest $SIGNER differs from PinnedCurtain.SIGNER_SHA256 $EXPECTED_SIGNER" >&2; exit 1; }
+echo "==> signer digest equals PinnedCurtain.SIGNER_SHA256"
 
 mkdir -p "$(dirname "$OUT")"
 scp -q -i "$SSH_KEY" "$FORGE:$BASE/cleanyourtv-curtain.apk" "$OUT"
