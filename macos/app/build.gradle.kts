@@ -52,6 +52,20 @@ compose.desktop {
                 dockName = "Clean Your TV"
                 minimumSystemVersion = "14.0"
                 appCategory = "public.app-category.utilities"
+                infoPlist {
+                    extraKeysRawXml = """
+                        <key>NSLocalNetworkUsageDescription</key>
+                        <string>Clean Your TV ищет телевизор в вашей локальной сети, чтобы подключиться к нему по ADB.</string>
+                        <key>NSBonjourServices</key>
+                        <array>
+                            <string>_androidtvremote2._tcp</string>
+                            <string>_googlecast._tcp</string>
+                            <string>_adb._tcp</string>
+                            <string>_adb-tls-pairing._tcp</string>
+                            <string>_adb-tls-connect._tcp</string>
+                        </array>
+                    """.trimIndent()
+                }
             }
         }
     }
@@ -62,6 +76,6 @@ val stageMacDmg by tasks.registering(Copy::class) {
     dependsOn("packageDmg")
     from(layout.buildDirectory.dir("compose/binaries/main/dmg")) { include("*.dmg") }
     into(rootProject.layout.buildDirectory.dir("macos"))
-    rename { "cleanyourtv-0.4.8-macos.1-arm64.dmg" }
+    rename { "cleanyourtv-0.4.8-macos.2-arm64.dmg" }
 }
 tasks.matching { it.name == "packageDmg" }.configureEach { finalizedBy(stageMacDmg) }

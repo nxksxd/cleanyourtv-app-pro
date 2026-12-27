@@ -9,7 +9,12 @@ import javax.jmdns.ServiceEvent
 import javax.jmdns.ServiceInfo
 import javax.jmdns.ServiceListener
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,14 +34,11 @@ class MacDiscovery : Discovery {
     override fun network(): StateFlow<DiscoveryEvent.NetworkState> = mutableNetwork.asStateFlow()
 
     override fun discover(): Flow<DiscoveryEvent> = callbackFlow {
+        // Local Network privacy on modern macOS can block multicast for an ad-hoc app even when the
+        // TV is on the same Wi-Fi. Keep jmDNS for names, but always run a plain TCP probe of port
+        // 5555 over the local /24 so a TV with debugging on is still found.
         val jmdns = runCatching { JmDNS.create() }.getOrNull()
-        if (jmdns == null) {
-            trySend(mutableNetwork.value)
-            awaitClose { }
-            return@callbackFlow
-        }
         val byHost = LinkedHashMap<String, FoundTv>()
-        val sourceByService = HashMap<String, DiscoverySource>()
         var closed = false
         trySend(mutableNetwork.value)
 
@@ -79,33 +81,69 @@ class MacDiscovery : Discovery {
         }
 
         val listeners = ArrayList<Pair<String, ServiceListener>>()
-        for ((type, source) in SERVICES) {
-            sourceByService["$type|$type"] = source
-            val listener = object : ServiceListener {
-                override fun serviceAdded(event: ServiceEvent) {
-                    launch {
-                        runCatching { jmdns.getServiceInfo(type, event.name, true, 3000) }
-                            .getOrNull()?.let { handle(it, source) }
+        if (jmdns != null) {
+            for ((type, source) in SERVICES) {
+                val listener = object : ServiceListener {
+                    override fun serviceAdded(event: ServiceEvent) {
+                        launch {
+                            runCatching { jmdns.getServiceInfo(type, event.name, true, 3000) }
+                                .getOrNull()?.let { handle(it, source) }
+                        }
+                    }
+                    override fun serviceRemoved(event: ServiceEvent) {
+                        val gone = byHost.entries.firstOrNull { it.value.friendlyName == event.name }?.key
+                        if (gone != null) {
+                            byHost.remove(gone)
+                            trySend(DiscoveryEvent.Lost(gone))
+                        }
+                    }
+                    override fun serviceResolved(event: ServiceEvent) {
+                        event.info?.let { handle(it, source) }
                     }
                 }
-                override fun serviceRemoved(event: ServiceEvent) {
-                    val gone = byHost.entries.firstOrNull { it.value.sources.isNotEmpty() }?.key
-                    if (gone != null && byHost.getOrNull(gone)?.friendlyName == event.name) {
-                        byHost.remove(gone)
-                        trySend(DiscoveryEvent.Lost(gone))
-                    }
-                }
-                override fun serviceResolved(event: ServiceEvent) {
-                    event.info?.let { handle(it, source) }
-                }
+                runCatching { jmdns.addServiceListener(type, listener) }
+                listeners += type to listener
             }
-            runCatching { jmdns.addServiceListener(type, listener) }
-            listeners += type to listener
+        }
+
+        val scanJob = launch(Dispatchers.IO) {
+            while (isActive && !closed) {
+                val own = OwnAddresses.current()
+                for (prefix in localNetworkPrefixes()) {
+                    (1..254).map { "$prefix.$it" }
+                        .filterNot { it in own || it.startsWith("127.") || it == "0.0.0.0" }
+                        .chunked(32)
+                        .forEach { batch ->
+                            if (closed) return@launch
+                            val hits = coroutineScope {
+                                batch.map { host -> async { host to probe5555(host, 400) } }.awaitAll()
+                            }
+                            for ((host, open) in hits) {
+                                if (open && !closed && byHost[host] == null) {
+                                    val tv = FoundTv(
+                                        host = host,
+                                        friendlyName = null,
+                                        model = null,
+                                        sources = setOf(DiscoverySource.ADB_MDNS),
+                                        port5555Open = true,
+                                        pairingService = null,
+                                        connectService = null,
+                                        lastSeenMs = System.currentTimeMillis(),
+                                    )
+                                    byHost[host] = tv
+                                    publish(tv, true)
+                                }
+                            }
+                        }
+                }
+                delay(15_000)
+            }
         }
         awaitClose {
             closed = true
-            listeners.forEach { (type, l) -> runCatching { jmdns.removeServiceListener(type, l) } }
-            runCatching { jmdns.close() }
+            scanJob.cancel()
+            listeners.forEach { (type, l) -> if (jmdns != null) runCatching { jmdns.removeServiceListener(type, l) } }
+            if (jmdns != null) runCatching { jmdns.close() }
         }
     }
 
@@ -117,18 +155,29 @@ class MacDiscovery : Discovery {
     }
 
     private fun currentNetwork(): DiscoveryEvent.NetworkState = runCatching {
-        val addrs = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
-            .flatMap { it.inetAddresses.toList() }
-            .filterIsInstance<Inet4Address>()
-            .filter { !it.isLoopbackAddress }
-            .mapNotNull { it.hostAddress }
-        val first = addrs.firstOrNull()
-        val subnet = first?.let { a ->
-            val parts = a.split('.')
-            if (parts.size == 4) "${parts[0]}.${parts[1]}.${parts[2]}.0/24" else null
-        }
-        DiscoveryEvent.NetworkState(first != null, subnet)
+        val prefix = localNetworkPrefixes().firstOrNull()
+        DiscoveryEvent.NetworkState(prefix != null, prefix?.let { "$it.0/24" })
     }.getOrDefault(DiscoveryEvent.NetworkState(false, null))
+
+    // Private IPv4 /24 prefixes of real LAN interfaces (Wi-Fi/Ethernet); skip utun/awdl/llw so
+    // a VPN or AirDrop link does not turn into a 254-address scan.
+    private fun localNetworkPrefixes(): List<String> = runCatching {
+        NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+            .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
+            .filterNot { n ->
+                val n0 = n.name.lowercase()
+                n0.startsWith("utun") || n0.startsWith("awdl") || n0.startsWith("llw") || n0.startsWith("anpi")
+            }
+            .flatMap { runCatching { it.inetAddresses.toList() }.getOrDefault(emptyList()) }
+            .filterIsInstance<Inet4Address>()
+            .filter { it.isSiteLocalAddress }
+            .mapNotNull { it.hostAddress }
+            .mapNotNull { a ->
+                val p = a.split('.')
+                if (p.size == 4) "${p[0]}.${p[1]}.${p[2]}" else null
+            }
+            .distinct()
+    }.getOrDefault(emptyList())
 
     companion object {
         private val IPV4 = Regex("^(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})$")
