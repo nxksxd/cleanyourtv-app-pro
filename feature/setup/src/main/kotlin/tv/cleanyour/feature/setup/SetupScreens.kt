@@ -71,6 +71,7 @@ import tv.cleanyour.core.model.PackageName
 import tv.cleanyour.core.planner.GroupSummary
 import tv.cleanyour.core.planner.RowSummary
 import tv.cleanyour.core.planner.switchOffCount
+import tv.cleanyour.ui.design.cytText
 import tv.cleanyour.ui.design.component.ActionColumn
 import tv.cleanyour.ui.design.component.Banner
 import tv.cleanyour.ui.design.component.BannerTone
@@ -292,7 +293,7 @@ fun FoundScreen(
             if (!nothingToDo) TertiaryButton(stringResource(R.string.found_help_add_tv), onHelpAddTv)
         }
         if (off > 0) PlanSummaryCard(
-            summary.groups.filter { it.off > 0 }.map { SummaryGroup(it.id, it.title, it.off) },
+            summary.groups.filter { it.off > 0 }.map { SummaryGroup(it.id, cytText(it.title), it.off) },
             stringResource(R.string.found_see_list), { actions.intent(SetupIntent.Open(Sheet.LIST)) }, Modifier.padding(top = 20.dp),
         )
         if (!nothingToDo) {
@@ -518,23 +519,23 @@ internal fun ColumnScope.CustomiseContent(
     // while the TV keeps its own home screen for its feeds brings the switch back; keeping it on
     // while its feeds are off takes it away.
     val switchPlanned = kept == null && !extras.helperOn && summary.homeScreenPossible && state.plan.sections.isNotEmpty()
-    fun snackText(row: RowSummary): String {
+    fun snackText(row: RowSummary, localizedName: String): String {
         val patchWall = row.pkg == extras.patchWall
         val pattern = when {
             row.off -> if (patchWall && switchPlanned && extras.patchWallHoldsHome) keptHomeOwnText else keptText
             else -> if (patchWall && kept?.block == HomeBlock.PATCHWALL_FEEDS) offHomeBackText else offText
         }
-        return android.icu.text.MessageFormat(pattern, locale).format(mapOf("name" to row.friendlyName))
+        return android.icu.text.MessageFormat(pattern, locale).format(mapOf("name" to localizedName))
     }
     for (seg in segments) key(seg.first().id) {
         val g = seg.first()
         if (g.id in open) {
             GroupSection(g, custom, onCollapse = { open = open - g.id }, item = { it.item() }) { row ->
                 actions.intent(SetupIntent.Keep(row.pkg, keep = row.off))
-                undo.show(snackText(row)) { actions.intent(SetupIntent.Keep(row.pkg, keep = !row.off)) }
+                undo.show(snackText(row, cytText(row.friendlyName))) { actions.intent(SetupIntent.Keep(row.pkg, keep = !row.off)) }
             }
         } else {
-            CollapsedGroupsCard(seg.map { c -> DiffGroup(c.id, c.title, c.rows.map { it.item() }) }, { open = open + it.key }, Modifier.padding(top = 10.dp))
+            CollapsedGroupsCard(seg.map { c -> DiffGroup(c.id, cytText(c.title), c.rows.map { it.item() }) }, { open = open + it.key }, Modifier.padding(top = 10.dp))
         }
     }
     if (protectedRows.isNotEmpty()) {
@@ -600,7 +601,7 @@ private fun GroupSection(g: GroupSummary, custom: Boolean, onCollapse: () -> Uni
     var expanded by rememberSaveable(g.id) { mutableStateOf(false) }
     val visible = if (expanded || g.rows.size <= 6) g.rows.size else 4
     DiffGroupSection(
-        DiffGroup(g.id, g.title, g.rows.map(item)),
+        DiffGroup(g.id, cytText(g.title), g.rows.map(item)),
         onToggle = { item -> g.rows.firstOrNull { it.pkg.value == item.key && !it.protected }?.let(onToggle) },
         modifier = Modifier.padding(top = 16.dp), showPackageNames = custom, visibleCount = visible, onShowMore = { expanded = true },
         onCollapse = onCollapse,
@@ -613,11 +614,11 @@ private fun GroupSection(g: GroupSummary, custom: Boolean, onCollapse: () -> Uni
 internal fun WhyContent(state: SetupState.Found, extras: SetupExtras = SetupExtras(), kept: HomeKept.Blocked? = extras.homeKept as? HomeKept.Blocked) {
     SheetHeader(stringResource(R.string.customise_protected_why_title))
     state.plan.summary.groups.flatMap { g -> g.rows.filter { it.kept() } }.forEach { r ->
-        Text(r.friendlyName, Modifier.padding(top = 16.dp), color = CytTheme.colors.textPrimary, style = CytTheme.type.titleMedium)
+        Text(cytText(r.friendlyName), Modifier.padding(top = 16.dp), color = CytTheme.colors.textPrimary, style = CytTheme.type.titleMedium)
         val why = when (extras.homeRoles[r.pkg]) {
             HomeRole.WIZARD -> stringResource(when { extras.helperOn -> R.string.customise_wizard_helper; kept != null -> R.string.customise_wizard_kept; else -> R.string.customise_switch_part })
             HomeRole.OWN_HOME -> stringResource(when { extras.helperOn -> R.string.customise_own_home_helper; kept != null -> R.string.customise_own_home_kept; else -> R.string.customise_switch_part })
-            null -> r.whyProtected ?: r.description
+            null -> cytText(r.whyProtected ?: r.description)
         }
         Body(why, Modifier.padding(top = 4.dp))
     }

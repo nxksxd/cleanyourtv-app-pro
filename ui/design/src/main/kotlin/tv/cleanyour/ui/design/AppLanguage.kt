@@ -34,7 +34,9 @@ object AppLanguage {
     /** The locale the app shows itself in: the picked language, or the phone's when none is picked. */
     fun locale(context: Context): Locale {
         val tag = tag(context)
-        return if (tag.isEmpty()) Resources.getSystem().configuration.locales[0] else Locale.forLanguageTag(tag)
+        val loc = if (tag.isEmpty()) Resources.getSystem().configuration.locales[0] else Locale.forLanguageTag(tag)
+        CytLanguage.locale = loc
+        return loc
     }
 
     /**
@@ -47,6 +49,7 @@ object AppLanguage {
         val tag = tag(base)
         if (tag.isEmpty()) return base
         val locale = Locale.forLanguageTag(tag)
+        CytLanguage.locale = locale
         val config = Configuration(base.resources.configuration)
         config.setLocale(locale)
         return base.createConfigurationContext(config)
@@ -55,7 +58,10 @@ object AppLanguage {
     /** Base for an Activity: the phone's own language unless a language was picked. */
     fun wrap(base: Context): Context {
         val tag = tag(base)
-        if (tag.isEmpty()) return base
+        if (tag.isEmpty()) {
+            CytLanguage.locale = Resources.getSystem().configuration.locales[0]
+            return base
+        }
         return context(base)
     }
 }

@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import tv.cleanyour.ui.design.icon.CytIcons
+import tv.cleanyour.ui.design.cytText
 import tv.cleanyour.ui.design.theme.CytTheme
 
 // A list group card. LOW: surface.1 with a 12% rim (lists on bg, the sheet's groups). RAISED:
@@ -243,7 +244,7 @@ fun CheckLine(text: String, modifier: Modifier = Modifier, state: CheckState = C
                 CheckState.PENDING -> Spinner()
             }
         }
-        Text(text, Modifier.weight(1f), color = if (emphasised) c.textPrimary else c.textSecondary, style = CytTheme.type.bodyMedium)
+        Text(cytText(text), Modifier.weight(1f), color = if (emphasised) c.textPrimary else c.textSecondary, style = CytTheme.type.bodyMedium)
     }
 }
 

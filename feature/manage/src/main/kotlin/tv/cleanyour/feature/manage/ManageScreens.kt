@@ -52,6 +52,7 @@ import tv.cleanyour.core.flows.UpdateCheck
 import tv.cleanyour.core.model.Level
 import tv.cleanyour.core.model.PackageName
 import tv.cleanyour.core.planner.PlanKind
+import tv.cleanyour.ui.design.cytText
 import tv.cleanyour.ui.design.AppLanguage
 import tv.cleanyour.ui.design.component.ActionColumn
 import tv.cleanyour.ui.design.component.Banner
@@ -348,12 +349,12 @@ fun SwitchedOffScreen(state: SwitchedOffState, onIntent: (SwitchedOffIntent) -> 
         state.groups.forEach { g ->
             // WP4 (C6): "Better back on" at the top, each row with our reason and the ordinary PutBack.
             if (g.id == OffGroup.BETTER_BACK_ON) { BetterBackOnGroup(g, state.busy, onIntent); return@forEach }
-            SectionLabel(g.title.ifEmpty { stringResource(R.string.switchedoff_group_other) })
+            SectionLabel(cytText(g.title).ifEmpty { stringResource(R.string.switchedoff_group_other) })
             ListGroup {
                 g.rows.forEachIndexed { i, r ->
                     if (i > 0) ListDivider()
-                    val cd = msg(R.string.switchedoff_put_back_cd, "name" to r.name)
-                    ListRow(r.name, subtitle = r.description, trailing = {
+                    val cd = msg(R.string.switchedoff_put_back_cd, "name" to cytText(r.name))
+                    ListRow(cytText(r.name), subtitle = cytText(r.description.orEmpty()), trailing = {
                         if (state.busy == r.pkg) Box(Modifier.padding(horizontal = 16.dp)) { Spinner() }
                         else TertiaryButton(stringResource(R.string.switchedoff_put_back), { onIntent(SwitchedOffIntent.PutBack(r.pkg)) },
                             Modifier.semantics { contentDescription = cd }, enabled = state.busy == null)
@@ -363,7 +364,7 @@ fun SwitchedOffScreen(state: SwitchedOffState, onIntent: (SwitchedOffIntent) -> 
         }
         // Custom adds the ask groups with Off / Kept pills and the package names in grey (D2).
         state.askGroups.forEach { g ->
-            val group = DiffGroup(g.id, g.title, g.rows.map { DiffItem(it.pkg.value, it.name, it.description.orEmpty(), it.pkg.value, it.off) })
+            val group = DiffGroup(g.id, cytText(g.title), g.rows.map { DiffItem(it.pkg.value, cytText(it.name), cytText(it.description.orEmpty()), it.pkg.value, it.off) })
             DiffGroupSection(
                 group, { item -> if (state.busy == null) onIntent(SwitchedOffIntent.SetOff(PackageName(item.key), !item.off)) },
                 Modifier.padding(top = 20.dp), showPackageNames = true,
@@ -379,9 +380,9 @@ private fun BetterBackOnGroup(g: OffGroup, busy: PackageName?, onIntent: (Switch
     ListGroup {
         g.rows.forEachIndexed { i, r ->
             if (i > 0) ListDivider()
-            val cd = msg(R.string.switchedoff_switch_back_on_cd, "name" to r.name)
+            val cd = msg(R.string.switchedoff_switch_back_on_cd, "name" to cytText(r.name))
             val kept = stringResource(R.string.switchedoff_better_kept)
-            ListRow(r.name, subtitle = listOfNotNull(r.reason, kept).joinToString(" "), trailing = {
+            ListRow(cytText(r.name), subtitle = listOfNotNull(r.reason?.let { cytText(it) }, kept).joinToString(" "), trailing = {
                 if (busy == r.pkg) Box(Modifier.padding(horizontal = 16.dp)) { Spinner() }
                 else TertiaryButton(stringResource(R.string.switchedoff_switch_back_on), { onIntent(SwitchedOffIntent.PutBack(r.pkg)) },
                     Modifier.semantics { contentDescription = cd }, enabled = busy == null)

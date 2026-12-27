@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import tv.cleanyour.ui.design.R
+import tv.cleanyour.ui.design.cytText
 import tv.cleanyour.ui.design.icon.CytIcons
 import tv.cleanyour.ui.design.theme.CytMotion
 import tv.cleanyour.ui.design.theme.CytTheme
@@ -137,7 +138,7 @@ fun NarrationRow(line: NarrationLine, modifier: Modifier = Modifier, animate: Bo
             }
         }
         val color = if (line.state == NarrationState.UPCOMING || line.state == NarrationState.SKIPPED) c.textTertiary else c.textPrimary
-        Text(line.text, Modifier.weight(1f), color = color, style = CytTheme.type.bodyMedium)
+        Text(cytText(line.text), Modifier.weight(1f), color = color, style = CytTheme.type.bodyMedium)
     }
 }
 

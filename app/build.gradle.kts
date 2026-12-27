@@ -9,8 +9,8 @@ android {
     defaultConfig {
         // The 0.4.8 release: code 30 installs over the test builds 0.4.8-beta1 and beta2 (28, 29), 0.4.7 (27)
         // and every earlier build with the same key.
-        versionCode = 30
-        versionName = "0.4.8"
+        versionCode = 31
+        versionName = "0.4.8-ru.2"
     }
     // STORES-PLAN 1: one codebase, two store builds, the same applicationId and signing certificate.
     // `full` (GitHub and F-Droid) checks GitHub for a newer release and offers the optional add-ons;
